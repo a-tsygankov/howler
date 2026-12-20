@@ -48,7 +48,7 @@ export const scheduleTemplatesRouter = new Hono<{
     const u = c.get("user");
     const { results } = await c.env.DB
       .prepare(
-        `SELECT * FROM schedule_templates
+        `SELECT * FROM howler_schedule_templates
          WHERE home_id = ? AND is_deleted = 0
          ORDER BY sort_order ASC, display_name ASC`,
       )
@@ -63,7 +63,7 @@ export const scheduleTemplatesRouter = new Hono<{
     const id = newUuid();
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `INSERT INTO schedule_templates (id, home_id, display_name, description, rule_json, system, sort_order, created_at, updated_at, is_deleted)
+      `INSERT INTO howler_schedule_templates (id, home_id, display_name, description, rule_json, system, sort_order, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 0)`,
     )
       .bind(
@@ -99,7 +99,7 @@ export const scheduleTemplatesRouter = new Hono<{
     const patch = c.req.valid("json");
     const row = await c.env.DB
       .prepare(
-        "SELECT home_id, system FROM schedule_templates WHERE id = ? AND is_deleted = 0",
+        "SELECT home_id, system FROM howler_schedule_templates WHERE id = ? AND is_deleted = 0",
       )
       .bind(id)
       .first<{ home_id: string; system: number }>();
@@ -112,7 +112,7 @@ export const scheduleTemplatesRouter = new Hono<{
     const nowSec = clock().nowSec();
     await c.env.DB
       .prepare(
-        `UPDATE schedule_templates SET
+        `UPDATE howler_schedule_templates SET
            display_name = COALESCE(?, display_name),
            description  = COALESCE(?, description),
            rule_json    = COALESCE(?, rule_json),
@@ -136,7 +136,7 @@ export const scheduleTemplatesRouter = new Hono<{
     const u = c.get("user");
     const id = c.req.param("id");
     const row = await c.env.DB
-      .prepare("SELECT home_id, system FROM schedule_templates WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id, system FROM howler_schedule_templates WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string; system: number }>();
     if (!row || row.home_id !== u.homeId) {
@@ -147,7 +147,7 @@ export const scheduleTemplatesRouter = new Hono<{
     }
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      "UPDATE schedule_templates SET is_deleted = 1, updated_at = ? WHERE id = ?",
+      "UPDATE howler_schedule_templates SET is_deleted = 1, updated_at = ? WHERE id = ?",
     )
       .bind(nowSec, id)
       .run();

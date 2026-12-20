@@ -50,7 +50,7 @@ iconsRouter.use("*", requireAuth());
 iconsRouter.get("/", async (c) => {
   const rows = await c.env.DB.prepare(
     `SELECT name, content_hash, updated_at, width, height, format_version
-     FROM icons
+     FROM howler_icons
      ORDER BY name ASC`,
   ).all<{
     name: string;
@@ -89,7 +89,7 @@ iconsRouter.get("/:name", async (c) => {
   }
   const row = await c.env.DB.prepare(
     `SELECT name, format_version, width, height, bitmap, content_hash, updated_at
-     FROM icons
+     FROM howler_icons
      WHERE name = ?`,
   )
     .bind(name)

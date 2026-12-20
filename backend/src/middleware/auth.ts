@@ -62,7 +62,7 @@ export const requireDevice = (): MiddlewareHandler<{
 /// whose `users.is_admin = 1`. Migration 0014 backfilled the
 /// earliest-created user of each home as admin; new users
 /// default to non-admin and have to be promoted explicitly via:
-///   UPDATE users SET is_admin = 1 WHERE id = ?
+///   UPDATE howler_users SET is_admin = 1 WHERE id = ?
 ///
 /// Replaces the F1 placeholder env-var gate (`ADMIN_HOMES`,
 /// per-home). Per-home gating was a coarse trust boundary that
@@ -85,7 +85,7 @@ export const requireAdmin = (): MiddlewareHandler<{
     }
     const row = await c.env.DB
       .prepare(
-        "SELECT is_admin FROM users WHERE id = ? AND is_deleted = 0",
+        "SELECT is_admin FROM howler_users WHERE id = ? AND is_deleted = 0",
       )
       .bind(info.userId)
       .first<{ is_admin: number }>();
@@ -116,7 +116,7 @@ export const markDeviceAlive = (): MiddlewareHandler<{
       const deviceId = info.deviceId;
       const nowSec = clock().nowSec();
       const p = c.env.DB
-        .prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?")
+        .prepare("UPDATE howler_devices SET last_seen_at = ? WHERE id = ?")
         .bind(nowSec, deviceId)
         .run();
       if (c.executionCtx && typeof c.executionCtx.waitUntil === "function") {

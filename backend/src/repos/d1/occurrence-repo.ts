@@ -53,7 +53,7 @@ export class D1OccurrenceRepository
 
   async findById(id: OccurrenceId): Promise<Occurrence | null> {
     const row = await this.d1
-      .prepare("SELECT * FROM occurrences WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT * FROM howler_occurrences WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<OccurrenceRow>();
     return row ? rowToOccurrence(row) : null;
@@ -65,8 +65,8 @@ export class D1OccurrenceRepository
       const limit = (spec.params["limit"] as number | undefined) ?? 50;
       const { results } = await this.d1
         .prepare(
-          `SELECT o.* FROM occurrences o
-           JOIN tasks t ON t.id = o.task_id
+          `SELECT o.* FROM howler_occurrences o
+           JOIN howler_tasks t ON t.id = o.task_id
            WHERE t.home_id = ? AND o.status = 'PENDING' AND o.is_deleted = 0
            ORDER BY o.due_at ASC LIMIT ?`,
         )
@@ -78,7 +78,7 @@ export class D1OccurrenceRepository
       const taskId = spec.params["taskId"] as string;
       const { results } = await this.d1
         .prepare(
-          `SELECT * FROM occurrences WHERE task_id = ? AND is_deleted = 0
+          `SELECT * FROM howler_occurrences WHERE task_id = ? AND is_deleted = 0
            ORDER BY due_at DESC LIMIT 100`,
         )
         .bind(taskId)
@@ -92,7 +92,7 @@ export class D1OccurrenceRepository
     this.uow.enqueue(
       this.d1
         .prepare(
-          `INSERT OR IGNORE INTO occurrences
+          `INSERT OR IGNORE INTO howler_occurrences
              (id, task_id, due_at, fired_at, acked_at, status,
               acked_by_user_id, acked_by_device_id, execution_id,
               idempotency_key, created_at, updated_at, is_deleted)
@@ -121,7 +121,7 @@ export class D1OccurrenceRepository
     this.uow.enqueue(
       this.d1
         .prepare(
-          `UPDATE occurrences SET
+          `UPDATE howler_occurrences SET
              due_at = ?, fired_at = ?, acked_at = ?, status = ?,
              acked_by_user_id = ?, acked_by_device_id = ?,
              execution_id = ?, updated_at = ?, is_deleted = ?
@@ -147,7 +147,7 @@ export class D1OccurrenceRepository
     const now = clock().nowMs();
     this.uow.enqueue(
       this.d1
-        .prepare("UPDATE occurrences SET is_deleted = 1, updated_at = ? WHERE id = ?")
+        .prepare("UPDATE howler_occurrences SET is_deleted = 1, updated_at = ? WHERE id = ?")
         .bind(now, id),
     );
     return Promise.resolve();

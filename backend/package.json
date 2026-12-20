@@ -1,6 +1,6 @@
 {
   "name": "howler-backend",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,9 +10,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply howler-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply howler-db --remote",
-    "db:seed-icons": "node scripts/seed-icons.mjs > migrations/0011_seed_icons.sql"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "db:seed-icons": "node scripts/seed-icons.mjs"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.4.0",

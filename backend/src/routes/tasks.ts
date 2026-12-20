@@ -61,7 +61,7 @@ type TargetError = "assign-users-xor-devices" | "user-not-in-home" | "device-not
 
 const idsInHome = async (
   db: D1Database,
-  table: "users" | "devices",
+  table: "howler_users" | "howler_devices",
   homeId: string,
   ids: string[],
 ): Promise<Set<string>> => {
@@ -89,11 +89,11 @@ const validateTargets = async (
     return "assign-users-xor-devices";
   }
   if (userIds.length > 0) {
-    const valid = await idsInHome(db, "users", homeId, userIds);
+    const valid = await idsInHome(db, "howler_users", homeId, userIds);
     if (userIds.some((u) => !valid.has(u))) return "user-not-in-home";
   }
   if (deviceIds.length > 0) {
-    const valid = await idsInHome(db, "devices", homeId, deviceIds);
+    const valid = await idsInHome(db, "howler_devices", homeId, deviceIds);
     if (deviceIds.some((d) => !valid.has(d))) return "device-not-in-home";
   }
   return null;
@@ -112,14 +112,14 @@ const writeTargets = async (
   nowSec: number,
 ): Promise<void> => {
   const ops: D1PreparedStatement[] = [
-    db.prepare("DELETE FROM task_assignments WHERE task_id = ?").bind(taskId),
-    db.prepare("DELETE FROM task_device_assignments WHERE task_id = ?").bind(taskId),
+    db.prepare("DELETE FROM howler_task_assignments WHERE task_id = ?").bind(taskId),
+    db.prepare("DELETE FROM howler_task_device_assignments WHERE task_id = ?").bind(taskId),
   ];
   for (const userId of userIds) {
     ops.push(
       db
         .prepare(
-          "INSERT INTO task_assignments (task_id, user_id, created_at) VALUES (?, ?, ?)",
+          "INSERT INTO howler_task_assignments (task_id, user_id, created_at) VALUES (?, ?, ?)",
         )
         .bind(taskId, userId, nowSec),
     );
@@ -128,14 +128,14 @@ const writeTargets = async (
     ops.push(
       db
         .prepare(
-          "INSERT INTO task_device_assignments (task_id, device_id, created_at) VALUES (?, ?, ?)",
+          "INSERT INTO howler_task_device_assignments (task_id, device_id, created_at) VALUES (?, ?, ?)",
         )
         .bind(taskId, deviceId, nowSec),
     );
   }
   ops.push(
     db
-      .prepare("UPDATE tasks SET is_private = ?, updated_at = ? WHERE id = ?")
+      .prepare("UPDATE howler_tasks SET is_private = ?, updated_at = ? WHERE id = ?")
       .bind(userIds.length > 0 ? 1 : 0, nowSec, taskId),
   );
   await db.batch(ops);
@@ -158,13 +158,13 @@ export const tasksRouter = new Hono<{
     // Visibility-filtered list: a user sees shared + their-own +
     // (if admin) all. Same predicate the dashboard uses.
     const principal = await resolvePrincipal(c.env.DB, c.get("auth"));
-    const pred = visibleTasksPredicate(principal, "tasks");
+    const pred = visibleTasksPredicate(principal, "howler_tasks");
     const { results: rows } = await c.env.DB
       .prepare(
         `SELECT id, home_id, creator_user_id, title, description, priority, kind,
            deadline_hint, avatar_id, label_id, result_type_id, is_private, active,
            created_at, updated_at
-         FROM tasks
+         FROM howler_tasks
          WHERE home_id = ? AND is_deleted = 0 AND ${pred.sql}`,
       )
       .bind(homeId, ...pred.binds)
@@ -178,7 +178,7 @@ export const tasksRouter = new Hono<{
     const ids = tasks.map((t) => t.id);
     const { results } = await c.env.DB
       .prepare(
-        `SELECT task_id, rule_json FROM schedules
+        `SELECT task_id, rule_json FROM howler_schedules
          WHERE task_id IN (${placeholders}) AND is_deleted = 0`,
       )
       .bind(...ids)
@@ -210,16 +210,16 @@ export const tasksRouter = new Hono<{
     const [{ results: assignees }, { results: deviceAssignees }, scheduleRow] =
       await Promise.all([
         c.env.DB
-          .prepare("SELECT user_id FROM task_assignments WHERE task_id = ?")
+          .prepare("SELECT user_id FROM howler_task_assignments WHERE task_id = ?")
           .bind(result.value.id)
           .all<{ user_id: string }>(),
         c.env.DB
-          .prepare("SELECT device_id FROM task_device_assignments WHERE task_id = ?")
+          .prepare("SELECT device_id FROM howler_task_device_assignments WHERE task_id = ?")
           .bind(result.value.id)
           .all<{ device_id: string }>(),
         c.env.DB
           .prepare(
-            "SELECT rule_json FROM schedules WHERE task_id = ? AND is_deleted = 0",
+            "SELECT rule_json FROM howler_schedules WHERE task_id = ? AND is_deleted = 0",
           )
           .bind(result.value.id)
           .first<{ rule_json: string }>(),
@@ -255,7 +255,7 @@ export const tasksRouter = new Hono<{
   .post("/", requireUser(), zValidator("json", CreateTaskSchema), async (c) => {
     const auth = c.get("user");
     const home = await c.env.DB
-      .prepare("SELECT tz FROM homes WHERE id = ?")
+      .prepare("SELECT tz FROM howler_homes WHERE id = ?")
       .bind(auth.homeId)
       .first<{ tz: string }>();
     const homeTz = home?.tz ?? "UTC";
@@ -268,7 +268,7 @@ export const tasksRouter = new Hono<{
     // unusual but supported.
     if (input.templateId) {
       const t = await c.env.DB
-        .prepare("SELECT rule_json, home_id FROM schedule_templates WHERE id = ? AND is_deleted = 0")
+        .prepare("SELECT rule_json, home_id FROM howler_schedule_templates WHERE id = ? AND is_deleted = 0")
         .bind(input.templateId)
         .first<{ rule_json: string; home_id: string | null }>();
       if (!t || (t.home_id && t.home_id !== auth.homeId)) {
@@ -294,7 +294,7 @@ export const tasksRouter = new Hono<{
     // up as the unified `icon:<name>` / UUID shape on the task.
     if (!input.avatarId && input.labelId) {
       const lbl = await c.env.DB
-        .prepare("SELECT avatar_id, icon FROM labels WHERE id = ? AND home_id = ? AND is_deleted = 0")
+        .prepare("SELECT avatar_id, icon FROM howler_labels WHERE id = ? AND home_id = ? AND is_deleted = 0")
         .bind(input.labelId, auth.homeId)
         .first<{ avatar_id: string | null; icon: string | null }>();
       const inherited = lbl?.avatar_id ?? (lbl?.icon ? `icon:${lbl.icon}` : null);
@@ -328,7 +328,7 @@ export const tasksRouter = new Hono<{
     // edit a private task.
     const principal = await resolvePrincipal(c.env.DB, c.get("auth"));
     const homeRow = await c.env.DB
-      .prepare("SELECT home_id FROM tasks WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_tasks WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!homeRow) return c.json({ error: "not-found" }, 404);
@@ -365,7 +365,7 @@ export const tasksRouter = new Hono<{
     const callerHomeId = c.get("user").homeId;
     const id = c.req.param("id");
     const task = await c.env.DB
-      .prepare("SELECT home_id FROM tasks WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_tasks WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!task || task.home_id !== callerHomeId) {
@@ -373,7 +373,7 @@ export const tasksRouter = new Hono<{
     }
     const row = await c.env.DB
       .prepare(
-        "SELECT id, task_id, rule_json, tz, next_fire_at FROM schedules WHERE task_id = ? AND is_deleted = 0",
+        "SELECT id, task_id, rule_json, tz, next_fire_at FROM howler_schedules WHERE task_id = ? AND is_deleted = 0",
       )
       .bind(id)
       .first<{
@@ -405,7 +405,7 @@ export const tasksRouter = new Hono<{
       365,
     );
     const task = await c.env.DB
-      .prepare("SELECT home_id FROM tasks WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_tasks WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!task || task.home_id !== callerHomeId) {
@@ -419,7 +419,7 @@ export const tasksRouter = new Hono<{
       .prepare(
         `SELECT id, task_id, occurrence_id, user_id, label_id,
            result_type_id, result_value, result_unit, notes, ts
-         FROM task_executions
+         FROM howler_task_executions
          WHERE task_id = ?
          ORDER BY ts DESC
          LIMIT ?`,
@@ -483,7 +483,7 @@ export const tasksRouter = new Hono<{
     }
     const task = await c.env.DB
       .prepare(
-        "SELECT home_id, label_id, result_type_id FROM tasks WHERE id = ? AND is_deleted = 0",
+        "SELECT home_id, label_id, result_type_id FROM howler_tasks WHERE id = ? AND is_deleted = 0",
       )
       .bind(taskId)
       .first<{ home_id: string; label_id: string | null; result_type_id: string | null }>();
@@ -509,7 +509,7 @@ export const tasksRouter = new Hono<{
     if (body.userId && /^[0-9a-f]{32}$/.test(body.userId)) {
       const u = await c.env.DB
         .prepare(
-          "SELECT id FROM users WHERE id = ? AND home_id = ? AND is_deleted = 0",
+          "SELECT id FROM howler_users WHERE id = ? AND home_id = ? AND is_deleted = 0",
         )
         .bind(body.userId, auth.homeId)
         .first<{ id: string }>();
@@ -520,7 +520,7 @@ export const tasksRouter = new Hono<{
     let unit: string | null = null;
     if (task.result_type_id) {
       const rt = await c.env.DB
-        .prepare("SELECT unit_name FROM task_results WHERE id = ?")
+        .prepare("SELECT unit_name FROM howler_task_results WHERE id = ?")
         .bind(task.result_type_id)
         .first<{ unit_name: string }>();
       unit = rt?.unit_name ?? null;
@@ -532,7 +532,7 @@ export const tasksRouter = new Hono<{
     // canonical timestamp regardless of which call won.
     await c.env.DB
       .prepare(
-        `INSERT OR IGNORE INTO task_executions
+        `INSERT OR IGNORE INTO howler_task_executions
            (id, home_id, task_id, occurrence_id, user_id, device_id,
             label_id, result_type_id, result_value, result_unit, notes, ts)
          VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,

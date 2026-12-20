@@ -58,7 +58,7 @@ export const avatarsRouter = new Hono<{
       const row = await c.env.DB
         .prepare(
           `SELECT bitmap_1bit, bitmap_1bit_hash, bitmap_1bit_format_version
-           FROM avatars WHERE id = ? AND is_deleted = 0`,
+           FROM howler_avatars WHERE id = ? AND is_deleted = 0`,
         )
         .bind(id)
         .first<{
@@ -100,7 +100,7 @@ export const avatarsRouter = new Hono<{
     }
 
     const row = await c.env.DB
-      .prepare("SELECT r2_key, content_type FROM avatars WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT r2_key, content_type FROM howler_avatars WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ r2_key: string; content_type: string }>();
     if (!row) return c.json({ error: "not-found" }, 404);
@@ -163,7 +163,7 @@ export const avatarsRouter = new Hono<{
     });
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `INSERT INTO avatars
+      `INSERT INTO howler_avatars
          (id, home_id, r2_key, content_type, size_bytes, created_at,
           is_deleted, bitmap_1bit, bitmap_1bit_hash, bitmap_1bit_format_version)
        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
@@ -187,14 +187,14 @@ export const avatarsRouter = new Hono<{
     const u = c.get("user");
     const id = c.req.param("id");
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM avatars WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_avatars WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<AvatarRow>();
     if (!row || row.home_id !== u.homeId) {
       return c.json({ error: "not-found" }, 404);
     }
     await c.env.DB.prepare(
-      "UPDATE avatars SET is_deleted = 1 WHERE id = ?",
+      "UPDATE howler_avatars SET is_deleted = 1 WHERE id = ?",
     )
       .bind(id)
       .run();

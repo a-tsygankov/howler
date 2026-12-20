@@ -93,7 +93,7 @@ export const labelsRouter = new Hono<{
       .prepare(
         `SELECT id, home_id, display_name, color, icon, avatar_id, system,
                 sort_order, created_at, updated_at
-         FROM labels
+         FROM howler_labels
          WHERE home_id = ? AND is_deleted = 0
          ORDER BY sort_order ASC, display_name ASC`,
       )
@@ -109,7 +109,7 @@ export const labelsRouter = new Hono<{
     const body = c.req.valid("json");
     const avatarId = normaliseAvatar(body);
     await c.env.DB.prepare(
-      `INSERT INTO labels (id, home_id, display_name, color, icon, avatar_id,
+      `INSERT INTO howler_labels (id, home_id, display_name, color, icon, avatar_id,
                            system, sort_order, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0)`,
     )
@@ -151,7 +151,7 @@ export const labelsRouter = new Hono<{
     const patch = c.req.valid("json");
     const nowSec = clock().nowSec();
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM labels WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_labels WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!row || row.home_id !== info.homeId) {
@@ -189,7 +189,7 @@ export const labelsRouter = new Hono<{
     binds.push(nowSec);
     binds.push(id);
     await c.env.DB
-      .prepare(`UPDATE labels SET ${sets.join(", ")} WHERE id = ?`)
+      .prepare(`UPDATE howler_labels SET ${sets.join(", ")} WHERE id = ?`)
       .bind(...binds)
       .run();
     return c.body(null, 204);
@@ -199,7 +199,7 @@ export const labelsRouter = new Hono<{
     const info = c.get("user");
     const id = c.req.param("id");
     const row = await c.env.DB
-      .prepare("SELECT home_id, system FROM labels WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id, system FROM howler_labels WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string; system: number }>();
     if (!row || row.home_id !== info.homeId) {
@@ -210,7 +210,7 @@ export const labelsRouter = new Hono<{
     }
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      "UPDATE labels SET is_deleted = 1, updated_at = ? WHERE id = ?",
+      "UPDATE howler_labels SET is_deleted = 1, updated_at = ? WHERE id = ?",
     )
       .bind(nowSec, id)
       .run();

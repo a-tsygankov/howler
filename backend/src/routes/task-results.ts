@@ -67,7 +67,7 @@ export const taskResultsRouter = new Hono<{
     const homeId = c.get("auth").homeId;
     const { results } = await c.env.DB
       .prepare(
-        `SELECT * FROM task_results
+        `SELECT * FROM howler_task_results
          WHERE home_id = ? AND is_deleted = 0
          ORDER BY sort_order ASC, display_name ASC`,
       )
@@ -82,7 +82,7 @@ export const taskResultsRouter = new Hono<{
     const id = newUuid();
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `INSERT INTO task_results (id, home_id, display_name, unit_name, min_value, max_value, step, default_value, use_last_value, system, sort_order, created_at, updated_at, is_deleted)
+      `INSERT INTO howler_task_results (id, home_id, display_name, unit_name, min_value, max_value, step, default_value, use_last_value, system, sort_order, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 0)`,
     )
       .bind(
@@ -108,7 +108,7 @@ export const taskResultsRouter = new Hono<{
     const id = c.req.param("id");
     const patch = c.req.valid("json");
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM task_results WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_task_results WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!row || row.home_id !== info.homeId) {
@@ -153,7 +153,7 @@ export const taskResultsRouter = new Hono<{
     binds.push(clock().nowSec());
     binds.push(id);
     await c.env.DB.prepare(
-      `UPDATE task_results SET ${sets.join(", ")} WHERE id = ?`,
+      `UPDATE howler_task_results SET ${sets.join(", ")} WHERE id = ?`,
     )
       .bind(...binds)
       .run();
@@ -169,7 +169,7 @@ export const taskResultsRouter = new Hono<{
     const info = c.get("user");
     const id = c.req.param("id");
     const row = await c.env.DB
-      .prepare("SELECT home_id, system FROM task_results WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id, system FROM howler_task_results WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string; system: number }>();
     if (!row || row.home_id !== info.homeId) {
@@ -177,13 +177,13 @@ export const taskResultsRouter = new Hono<{
     }
     const referenced = await c.env.DB
       .prepare(
-        "SELECT COUNT(*) AS n FROM tasks WHERE result_type_id = ? AND is_deleted = 0",
+        "SELECT COUNT(*) AS n FROM howler_tasks WHERE result_type_id = ? AND is_deleted = 0",
       )
       .bind(id)
       .first<{ n: number }>();
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      "UPDATE task_results SET is_deleted = 1, updated_at = ? WHERE id = ?",
+      "UPDATE howler_task_results SET is_deleted = 1, updated_at = ? WHERE id = ?",
     )
       .bind(nowSec, id)
       .run();

@@ -34,7 +34,7 @@ export const pairRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const expiresAt = now + PAIR_TTL_SEC;
 
     const existing = await c.env.DB.prepare(
-      "SELECT pair_code, expires_at, confirmed_at, cancelled_at FROM pending_pairings WHERE device_id = ?",
+      "SELECT pair_code, expires_at, confirmed_at, cancelled_at FROM howler_pending_pairings WHERE device_id = ?",
     )
       .bind(deviceId)
       .first<{
@@ -48,14 +48,14 @@ export const pairRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     if (existing && !existing.confirmed_at && !existing.cancelled_at && existing.expires_at > now) {
       code = existing.pair_code;
       await c.env.DB.prepare(
-        "UPDATE pending_pairings SET expires_at = ? WHERE device_id = ?",
+        "UPDATE howler_pending_pairings SET expires_at = ? WHERE device_id = ?",
       )
         .bind(expiresAt, deviceId)
         .run();
     } else {
       code = newPairCode();
       await c.env.DB.prepare(
-        `INSERT INTO pending_pairings
+        `INSERT INTO howler_pending_pairings
            (device_id, pair_code, serial, hw_model, requested_at, expires_at,
             cancelled_at, confirmed_at, home_id, device_token)
          VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL)
@@ -80,7 +80,7 @@ export const pairRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const { deviceId } = c.req.valid("json");
     const row = await c.env.DB.prepare(
       `SELECT expires_at, cancelled_at, confirmed_at, home_id, device_token
-       FROM pending_pairings WHERE device_id = ?`,
+       FROM howler_pending_pairings WHERE device_id = ?`,
     )
       .bind(deviceId)
       .first<{
@@ -116,7 +116,7 @@ export const pairRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       const { pairCode } = c.req.valid("json");
       const row = await c.env.DB.prepare(
         `SELECT device_id, expires_at, cancelled_at, confirmed_at
-         FROM pending_pairings WHERE pair_code = ?`,
+         FROM howler_pending_pairings WHERE pair_code = ?`,
       )
         .bind(pairCode)
         .first<{
@@ -141,13 +141,13 @@ export const pairRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       );
       await c.env.DB.batch([
         c.env.DB.prepare(
-          `INSERT INTO devices (id, home_id, serial, hw_model, created_at, updated_at, is_deleted)
+          `INSERT INTO howler_devices (id, home_id, serial, hw_model, created_at, updated_at, is_deleted)
            VALUES (?, ?, ?, '', ?, ?, 0)
            ON CONFLICT(id) DO UPDATE SET home_id = excluded.home_id,
              updated_at = excluded.updated_at, is_deleted = 0`,
         ).bind(row.device_id, u.homeId, row.device_id.slice(0, 16), now, now),
         c.env.DB.prepare(
-          `UPDATE pending_pairings SET confirmed_at = ?, home_id = ?, device_token = ?
+          `UPDATE howler_pending_pairings SET confirmed_at = ?, home_id = ?, device_token = ?
            WHERE device_id = ?`,
         ).bind(now, u.homeId, deviceToken, row.device_id),
       ]);

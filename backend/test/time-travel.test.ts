@@ -1,20 +1,8 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
-import init0000 from "../migrations/0000_init.sql?raw";
-import init0001 from "../migrations/0001_auth.sql?raw";
-import init0002 from "../migrations/0002_home.sql?raw";
-import init0003 from "../migrations/0003_schedule_templates.sql?raw";
-import init0004 from "../migrations/0004_avatars.sql?raw";
-import init0005 from "../migrations/0005_push_subscriptions.sql?raw";
-import init0006 from "../migrations/0006_label_icons.sql?raw";
-import init0007 from "../migrations/0007_task_avatar_backfill.sql?raw";
-import init0008 from "../migrations/0008_rule_modified_at.sql?raw";
-import init0009 from "../migrations/0009_user_bg_color.sql?raw";
-// 0014 adds users.is_admin which /api/auth/me now SELECTs. Without
-// it, /me requests fail with "no such column: is_admin". Pulled
-// in here so the time-travel suite's auth probes keep working.
-import init0014 from "../migrations/0014_user_admin.sql?raw";
+// The whole schema on the shared feedme2-db (legacy 0000-0017, renamed howler_*).
+import baseline from "../migrations/0018_shared_db_baseline.sql?raw";
 import { resetClock, setClock, TestClock } from "../src/clock.ts";
 
 // Demonstrates the injectable-clock pattern (plan §3 / `src/clock.ts`).
@@ -29,31 +17,28 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 import { applyMigrationSql } from "./helpers/migrations.ts";
 
 const applyMigrations = async () => {
-  await applyMigrationSql(env.DB, [
-    init0000, init0001, init0002, init0003, init0004, init0005,
-    init0006, init0007, init0008, init0009, init0014,
-  ]);
+  await applyMigrationSql(env.DB, [baseline]);
 };
 
 const reset = async () => {
   for (const t of [
-    "task_executions",
-    "occurrences",
-    "schedules",
-    "task_assignments",
-    "tasks",
-    "schedule_templates",
-    "task_results",
-    "labels",
-    "device_outbox",
-    "devices",
-    "login_qr_tokens",
-    "pending_pairings",
-    "auth_logs",
-    "push_subscriptions",
-    "avatars",
-    "users",
-    "homes",
+    "howler_task_executions",
+    "howler_occurrences",
+    "howler_schedules",
+    "howler_task_assignments",
+    "howler_tasks",
+    "howler_schedule_templates",
+    "howler_task_results",
+    "howler_labels",
+    "howler_device_outbox",
+    "howler_devices",
+    "howler_login_qr_tokens",
+    "howler_pending_pairings",
+    "howler_auth_logs",
+    "howler_push_subscriptions",
+    "howler_avatars",
+    "howler_users",
+    "howler_homes",
   ]) {
     await env.DB.exec(`DELETE FROM ${t}`);
   }

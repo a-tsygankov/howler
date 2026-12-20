@@ -1,23 +1,8 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
-import init0000 from "../migrations/0000_init.sql?raw";
-import init0001 from "../migrations/0001_auth.sql?raw";
-import init0002 from "../migrations/0002_home.sql?raw";
-import init0003 from "../migrations/0003_schedule_templates.sql?raw";
-import init0004 from "../migrations/0004_avatars.sql?raw";
-import init0005 from "../migrations/0005_push_subscriptions.sql?raw";
-import init0006 from "../migrations/0006_label_icons.sql?raw";
-import init0007 from "../migrations/0007_task_avatar_backfill.sql?raw";
-import init0008 from "../migrations/0008_rule_modified_at.sql?raw";
-import init0009 from "../migrations/0009_user_bg_color.sql?raw";
-// 0012 (update_counter), 0014 (users.is_admin), and 0017
-// (task_device_assignments + devices.name) are required by the
-// visibility predicate + assignment-aware dashboard. 0017's triggers
-// reference homes.update_counter, so 0012 must precede it.
-import init0012 from "../migrations/0012_update_counter.sql?raw";
-import init0014 from "../migrations/0014_user_admin.sql?raw";
-import init0017 from "../migrations/0017_device_name_and_assignment.sql?raw";
+// The whole schema on the shared feedme2-db (legacy 0000-0017, renamed howler_*).
+import baseline from "../migrations/0018_shared_db_baseline.sql?raw";
 import { resetClock, setClock, TestClock } from "../src/clock.ts";
 
 // End-to-end view of the urgency endpoint: real auth, real D1
@@ -32,32 +17,29 @@ const DAY_MS = 24 * HOUR_MS;
 import { applyMigrationSql } from "./helpers/migrations.ts";
 
 const applyMigrations = async () => {
-  await applyMigrationSql(env.DB, [
-    init0000, init0001, init0002, init0003, init0004, init0005,
-    init0006, init0007, init0008, init0009, init0012, init0014, init0017,
-  ]);
+  await applyMigrationSql(env.DB, [baseline]);
 };
 
 const reset = async () => {
   for (const t of [
-    "task_executions",
-    "occurrences",
-    "schedules",
-    "task_assignments",
-    "task_device_assignments",
-    "tasks",
-    "schedule_templates",
-    "task_results",
-    "labels",
-    "device_outbox",
-    "devices",
-    "login_qr_tokens",
-    "pending_pairings",
-    "auth_logs",
-    "push_subscriptions",
-    "avatars",
-    "users",
-    "homes",
+    "howler_task_executions",
+    "howler_occurrences",
+    "howler_schedules",
+    "howler_task_assignments",
+    "howler_task_device_assignments",
+    "howler_tasks",
+    "howler_schedule_templates",
+    "howler_task_results",
+    "howler_labels",
+    "howler_device_outbox",
+    "howler_devices",
+    "howler_login_qr_tokens",
+    "howler_pending_pairings",
+    "howler_auth_logs",
+    "howler_push_subscriptions",
+    "howler_avatars",
+    "howler_users",
+    "howler_homes",
   ]) {
     await env.DB.exec(`DELETE FROM ${t}`);
   }
@@ -276,14 +258,14 @@ describe("GET /api/dashboard", () => {
     testClock.advanceMs(2 * DAY_MS);
     // Look up the home_id for the FK on task_executions.
     const tRow = await env.DB
-      .prepare("SELECT home_id FROM tasks WHERE id = ?")
+      .prepare("SELECT home_id FROM howler_tasks WHERE id = ?")
       .bind(task.id)
       .first<{ home_id: string }>();
     const execTs = Math.floor((T0_MS + 1 * DAY_MS + HOUR_MS) / 1000);
     const execId = "f".repeat(32);
     await env.DB
       .prepare(
-        `INSERT INTO task_executions (id, home_id, task_id, ts)
+        `INSERT INTO howler_task_executions (id, home_id, task_id, ts)
          VALUES (?, ?, ?, ?)`,
       )
       .bind(execId, tRow!.home_id, task.id, execTs)
@@ -338,7 +320,7 @@ describe("GET /api/dashboard", () => {
     // to wall-clock now, leave rule_modified_at alone. This is what
     // fanout.ts does for any actively-firing schedule.
     await env.DB
-      .prepare("UPDATE schedules SET updated_at = ? WHERE task_id IN (SELECT id FROM tasks WHERE title = ?)")
+      .prepare("UPDATE howler_schedules SET updated_at = ? WHERE task_id IN (SELECT id FROM howler_tasks WHERE title = ?)")
       .bind(testClock.nowMs(), "rhythm-anchor")
       .run();
 

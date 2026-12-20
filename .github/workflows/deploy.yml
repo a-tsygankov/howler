@@ -66,6 +66,8 @@ jobs:
         working-directory: .
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Legacy D1 import script tests
+        run: node --test ../scripts/legacy-db-import.test.mjs
 
   backend-deploy:
     name: Backend deploy
@@ -97,6 +99,34 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_KEY }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm db:migrate:remote
+
+      # One-off (Dec 2026 consolidation): copy howler's rows from the
+      # legacy howler-db into the howler_ tables on feedme2-db right
+      # before the worker that reads them ships. Verifies row counts, then
+      # records the copy in howler_legacy_import, so every later deploy
+      # skips it. Refuses, and so blocks the deploy, if the target tables
+      # already hold rows without that record. Never writes to howler-db.
+      # icons is seeded by the baseline, so the import replaces it; homes
+      # goes last so the update_counter triggers on the child tables find
+      # no home to bump and the live counters are kept exactly.
+      - name: Import legacy howler-db data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: >-
+          node ../scripts/legacy-db-import.mjs --legacy howler-db --target DB
+          --prefix howler_
+          --tables homes,users,labels,task_results,tasks,task_assignments,schedules,occurrences,task_executions,devices,pending_pairings,login_qr_tokens,auth_logs,device_outbox,schedule_templates,avatars,push_subscriptions,icons,firmware_releases,task_device_assignments
+          --replace icons --last homes --out ../legacy-export
+
+      # The full export of howler-db taken just before the copy: the backup.
+      - name: Keep the legacy export
+        if: always() && hashFiles('legacy-export/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: legacy-howler-db-export
+          path: legacy-export/
+          retention-days: 90
 
       - name: Deploy Worker
         uses: cloudflare/wrangler-action@v3

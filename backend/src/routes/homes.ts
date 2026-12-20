@@ -30,7 +30,7 @@ const peekRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>()
   .get("/", async (c) => {
     const homeId = c.get("auth").homeId;
     const row = await c.env.DB
-      .prepare("SELECT update_counter FROM homes WHERE id = ?")
+      .prepare("SELECT update_counter FROM howler_homes WHERE id = ?")
       .bind(homeId)
       .first<{ update_counter: number }>();
     if (!row) return c.json({ error: "not-found" }, 404);
@@ -54,7 +54,7 @@ export const homesRouter = new Hono<{
     const row = await c.env.DB
       .prepare(
         `SELECT id, display_name, avatar_id, tz
-         FROM homes
+         FROM howler_homes
          WHERE id = ? AND is_deleted = 0`,
       )
       .bind(homeId)
@@ -96,7 +96,7 @@ export const homesRouter = new Hono<{
     sets.push("updated_at = ?");
     binds.push(clock().nowSec());
     binds.push(u.homeId);
-    await c.env.DB.prepare(`UPDATE homes SET ${sets.join(", ")} WHERE id = ?`)
+    await c.env.DB.prepare(`UPDATE howler_homes SET ${sets.join(", ")} WHERE id = ?`)
       .bind(...binds)
       .run();
     return c.body(null, 204);

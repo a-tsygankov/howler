@@ -62,7 +62,7 @@ export const devicesRouter = new Hono<{
       .prepare(
         `SELECT id, home_id, serial, fw_version, hw_model, name, tz, last_seen_at,
            created_at, updated_at
-         FROM devices WHERE home_id = ? AND is_deleted = 0
+         FROM howler_devices WHERE home_id = ? AND is_deleted = 0
          ORDER BY created_at DESC`,
       )
       .bind(u.homeId)
@@ -81,7 +81,7 @@ export const devicesRouter = new Hono<{
       .prepare(
         `SELECT id, home_id, serial, fw_version, hw_model, name, tz, last_seen_at,
            created_at, updated_at
-         FROM devices WHERE id = ? AND is_deleted = 0`,
+         FROM howler_devices WHERE id = ? AND is_deleted = 0`,
       )
       .bind(d.deviceId)
       .first<DeviceRow>();
@@ -100,7 +100,7 @@ export const devicesRouter = new Hono<{
     const id = c.req.param("id");
     const { name } = c.req.valid("json");
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM devices WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_devices WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!row || row.home_id !== u.homeId) {
@@ -108,14 +108,14 @@ export const devicesRouter = new Hono<{
     }
     const nowSec = clock().nowSec();
     await c.env.DB
-      .prepare("UPDATE devices SET name = ?, updated_at = ? WHERE id = ?")
+      .prepare("UPDATE howler_devices SET name = ?, updated_at = ? WHERE id = ?")
       .bind(name, nowSec, id)
       .run();
     const updated = await c.env.DB
       .prepare(
         `SELECT id, home_id, serial, fw_version, hw_model, name, tz, last_seen_at,
            created_at, updated_at
-         FROM devices WHERE id = ?`,
+         FROM howler_devices WHERE id = ?`,
       )
       .bind(id)
       .first<DeviceRow>();
@@ -145,7 +145,7 @@ export const devicesRouter = new Hono<{
     const nowSec = clock().nowSec();
 
     await c.env.DB.prepare(
-      "UPDATE devices SET fw_version = ?, last_seen_at = ?, updated_at = ? WHERE id = ?",
+      "UPDATE howler_devices SET fw_version = ?, last_seen_at = ?, updated_at = ? WHERE id = ?",
     )
       .bind(fwVersion, nowSec, nowSec, d.deviceId)
       .run();
@@ -158,7 +158,7 @@ export const devicesRouter = new Hono<{
     const { results: actives } = await c.env.DB
       .prepare(
         `SELECT version, sha256, size_bytes
-         FROM firmware_releases
+         FROM howler_firmware_releases
          WHERE active = 1`,
       )
       .all<{ version: string; sha256: string; size_bytes: number }>();
@@ -188,7 +188,7 @@ export const devicesRouter = new Hono<{
     const u = c.get("user");
     const id = c.req.param("id");
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM devices WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_devices WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!row || row.home_id !== u.homeId) {
@@ -196,7 +196,7 @@ export const devicesRouter = new Hono<{
     }
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      "UPDATE devices SET is_deleted = 1, updated_at = ? WHERE id = ?",
+      "UPDATE howler_devices SET is_deleted = 1, updated_at = ? WHERE id = ?",
     )
       .bind(nowSec, id)
       .run();
