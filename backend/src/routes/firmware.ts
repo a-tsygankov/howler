@@ -138,7 +138,7 @@ export const firmwareRouter = new Hono<{
     const { results } = await c.env.DB
       .prepare(
         `SELECT version, sha256, r2_key, size_bytes, rollout_rules, active
-         FROM firmware_releases
+         FROM howler_firmware_releases
          WHERE active = 1
          ORDER BY created_at DESC`,
       )
@@ -204,7 +204,7 @@ export const firmwareRouter = new Hono<{
     // is the table's primary key — INSERT would fail anyway, but
     // a clean error is friendlier to a CI retry loop.
     const existing = await c.env.DB
-      .prepare("SELECT version FROM firmware_releases WHERE version = ?")
+      .prepare("SELECT version FROM howler_firmware_releases WHERE version = ?")
       .bind(body.version)
       .first();
     if (existing) {
@@ -213,7 +213,7 @@ export const firmwareRouter = new Hono<{
 
     await c.env.DB
       .prepare(
-        `INSERT INTO firmware_releases
+        `INSERT INTO howler_firmware_releases
            (version, sha256, r2_key, size_bytes, rollout_rules, active,
             created_at, promoted_at, yanked_at)
          VALUES (?, ?, ?, ?, ?, 0, ?, NULL, NULL)`,
@@ -261,7 +261,7 @@ export const firmwareRouter = new Hono<{
 
     const row = await c.env.DB
       .prepare(
-        "SELECT active, promoted_at FROM firmware_releases WHERE version = ?",
+        "SELECT active, promoted_at FROM howler_firmware_releases WHERE version = ?",
       )
       .bind(version)
       .first<{ active: number; promoted_at: number | null }>();
@@ -305,7 +305,7 @@ export const firmwareRouter = new Hono<{
     binds.push(version);
     await c.env.DB
       .prepare(
-        `UPDATE firmware_releases SET ${sets.join(", ")} WHERE version = ?`,
+        `UPDATE howler_firmware_releases SET ${sets.join(", ")} WHERE version = ?`,
       )
       .bind(...binds)
       .run();
@@ -353,7 +353,7 @@ export const firmwareRouter = new Hono<{
             SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS alive_count,
             SUM(CASE WHEN last_seen_at >= ? THEN 1 ELSE 0 END) AS recent_count,
             MAX(last_seen_at) AS last_seen_at
-         FROM devices
+         FROM howler_devices
          WHERE is_deleted = 0
            AND fw_version IS NOT NULL
            AND fw_version != ''
@@ -376,7 +376,7 @@ export const firmwareRouter = new Hono<{
       .prepare(
         `SELECT version, sha256, size_bytes, active, created_at,
                 promoted_at, yanked_at
-         FROM firmware_releases
+         FROM howler_firmware_releases
          ORDER BY created_at DESC`,
       )
       .all<{
@@ -462,7 +462,7 @@ export const firmwareRouter = new Hono<{
       .prepare(
         `SELECT version, sha256, r2_key, size_bytes, rollout_rules,
                 active, created_at, promoted_at, yanked_at
-         FROM firmware_releases
+         FROM howler_firmware_releases
          ORDER BY created_at DESC`,
       )
       .all<{

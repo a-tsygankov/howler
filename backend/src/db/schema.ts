@@ -12,7 +12,7 @@ import {
 // lowercase-hex UUIDs as PKs.
 
 export const homes = sqliteTable(
-  "homes",
+  "howler_homes",
   {
     id: text("id").primaryKey(),
     displayName: text("display_name").notNull(),
@@ -34,12 +34,12 @@ export const homes = sqliteTable(
     updateCounter: integer("update_counter").notNull().default(0),
   },
   (t) => ({
-    byLogin: index("homes_login_idx").on(t.login),
+    byLogin: index("howler_homes_login_idx").on(t.login),
   }),
 );
 
 export const users = sqliteTable(
-  "users",
+  "howler_users",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -59,12 +59,12 @@ export const users = sqliteTable(
     isAdmin: integer("is_admin").notNull().default(0),
   },
   (t) => ({
-    byHome: index("users_home_idx").on(t.homeId),
+    byHome: index("howler_users_home_idx").on(t.homeId),
   }),
 );
 
 export const labels = sqliteTable(
-  "labels",
+  "howler_labels",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -76,11 +76,11 @@ export const labels = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     isDeleted: integer("is_deleted").notNull().default(0),
   },
-  (t) => ({ byHome: index("labels_home_idx").on(t.homeId) }),
+  (t) => ({ byHome: index("howler_labels_home_idx").on(t.homeId) }),
 );
 
 export const taskResults = sqliteTable(
-  "task_results",
+  "howler_task_results",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -97,11 +97,11 @@ export const taskResults = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     isDeleted: integer("is_deleted").notNull().default(0),
   },
-  (t) => ({ byHome: index("task_results_home_idx").on(t.homeId) }),
+  (t) => ({ byHome: index("howler_task_results_home_idx").on(t.homeId) }),
 );
 
 export const tasks = sqliteTable(
-  "tasks",
+  "howler_tasks",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -121,14 +121,14 @@ export const tasks = sqliteTable(
     isDeleted: integer("is_deleted").notNull().default(0),
   },
   (t) => ({
-    byHome: index("tasks_home_idx").on(t.homeId),
-    byLabel: index("tasks_label_idx").on(t.labelId),
-    byUpdated: index("tasks_updated_idx").on(t.updatedAt),
+    byHome: index("howler_tasks_home_idx").on(t.homeId),
+    byLabel: index("howler_tasks_label_idx").on(t.labelId),
+    byUpdated: index("howler_tasks_updated_idx").on(t.updatedAt),
   }),
 );
 
 export const taskAssignments = sqliteTable(
-  "task_assignments",
+  "howler_task_assignments",
   {
     taskId: text("task_id").notNull().references(() => tasks.id),
     userId: text("user_id").notNull().references(() => users.id),
@@ -136,7 +136,7 @@ export const taskAssignments = sqliteTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.taskId, t.userId] }),
-    byUser: index("task_assignments_user_idx").on(t.userId),
+    byUser: index("howler_task_assignments_user_idx").on(t.userId),
   }),
 );
 
@@ -146,7 +146,7 @@ export const taskAssignments = sqliteTable(
 // device(s)' Today screen. Mutually exclusive with
 // task_assignments (user targets) — enforced in the task service.
 export const taskDeviceAssignments = sqliteTable(
-  "task_device_assignments",
+  "howler_task_device_assignments",
   {
     taskId: text("task_id").notNull().references(() => tasks.id),
     deviceId: text("device_id").notNull().references(() => devices.id),
@@ -154,12 +154,12 @@ export const taskDeviceAssignments = sqliteTable(
   },
   (t) => ({
     pk: primaryKey({ columns: [t.taskId, t.deviceId] }),
-    byDevice: index("task_device_assignments_device_idx").on(t.deviceId),
+    byDevice: index("howler_task_device_assignments_device_idx").on(t.deviceId),
   }),
 );
 
 export const schedules = sqliteTable(
-  "schedules",
+  "howler_schedules",
   {
     id: text("id").primaryKey(),
     taskId: text("task_id").notNull().references(() => tasks.id),
@@ -172,13 +172,13 @@ export const schedules = sqliteTable(
     isDeleted: integer("is_deleted").notNull().default(0),
   },
   (t) => ({
-    byNextFire: index("schedules_next_fire_idx").on(t.nextFireAt),
-    byTask: index("schedules_task_idx").on(t.taskId),
+    byNextFire: index("howler_schedules_next_fire_idx").on(t.nextFireAt),
+    byTask: index("howler_schedules_task_idx").on(t.taskId),
   }),
 );
 
 export const occurrences = sqliteTable(
-  "occurrences",
+  "howler_occurrences",
   {
     id: text("id").primaryKey(),
     taskId: text("task_id").notNull().references(() => tasks.id),
@@ -199,13 +199,13 @@ export const occurrences = sqliteTable(
     isDeleted: integer("is_deleted").notNull().default(0),
   },
   (t) => ({
-    byTaskStatus: index("occ_task_status_idx").on(t.taskId, t.status),
-    byDue: index("occ_due_idx").on(t.dueAt),
+    byTaskStatus: index("howler_occ_task_status_idx").on(t.taskId, t.status),
+    byDue: index("howler_occ_due_idx").on(t.dueAt),
   }),
 );
 
 export const scheduleTemplates = sqliteTable(
-  "schedule_templates",
+  "howler_schedule_templates",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").references(() => homes.id),
@@ -218,11 +218,11 @@ export const scheduleTemplates = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     isDeleted: integer("is_deleted").notNull().default(0),
   },
-  (t) => ({ byHome: index("schedule_templates_home_idx").on(t.homeId) }),
+  (t) => ({ byHome: index("howler_schedule_templates_home_idx").on(t.homeId) }),
 );
 
 export const taskExecutions = sqliteTable(
-  "task_executions",
+  "howler_task_executions",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -238,14 +238,14 @@ export const taskExecutions = sqliteTable(
     ts: integer("ts").notNull(),
   },
   (t) => ({
-    byHomeTs: index("task_executions_home_ts_idx").on(t.homeId, t.ts),
-    byTaskTs: index("task_executions_task_ts_idx").on(t.taskId, t.ts),
-    byOccurrence: index("task_executions_occurrence_idx").on(t.occurrenceId),
+    byHomeTs: index("howler_task_executions_home_ts_idx").on(t.homeId, t.ts),
+    byTaskTs: index("howler_task_executions_task_ts_idx").on(t.taskId, t.ts),
+    byOccurrence: index("howler_task_executions_occurrence_idx").on(t.occurrenceId),
   }),
 );
 
 export const devices = sqliteTable(
-  "devices",
+  "howler_devices",
   {
     id: text("id").primaryKey(),
     homeId: text("home_id").notNull().references(() => homes.id),
@@ -261,11 +261,11 @@ export const devices = sqliteTable(
     updatedAt: integer("updated_at").notNull(),
     isDeleted: integer("is_deleted").notNull().default(0),
   },
-  (t) => ({ byHome: index("devices_home_idx").on(t.homeId) }),
+  (t) => ({ byHome: index("howler_devices_home_idx").on(t.homeId) }),
 );
 
 export const pendingPairings = sqliteTable(
-  "pending_pairings",
+  "howler_pending_pairings",
   {
     deviceId: text("device_id").primaryKey(),
     pairCode: text("pair_code").notNull(),
@@ -279,13 +279,13 @@ export const pendingPairings = sqliteTable(
     deviceToken: text("device_token"),
   },
   (t) => ({
-    byPairCode: index("pending_pairings_pair_code_idx").on(t.pairCode),
-    byExpires: index("pending_pairings_expires_idx").on(t.expiresAt),
+    byPairCode: index("howler_pending_pairings_pair_code_idx").on(t.pairCode),
+    byExpires: index("howler_pending_pairings_expires_idx").on(t.expiresAt),
   }),
 );
 
 export const loginQrTokens = sqliteTable(
-  "login_qr_tokens",
+  "howler_login_qr_tokens",
   {
     token: text("token").primaryKey(),
     deviceId: text("device_id").notNull(),
@@ -295,13 +295,13 @@ export const loginQrTokens = sqliteTable(
     consumedAt: integer("consumed_at"),
   },
   (t) => ({
-    byDevice: index("login_qr_device_idx").on(t.deviceId),
-    byExpires: index("login_qr_expires_idx").on(t.expiresAt),
+    byDevice: index("howler_login_qr_device_idx").on(t.deviceId),
+    byExpires: index("howler_login_qr_expires_idx").on(t.expiresAt),
   }),
 );
 
 export const authLogs = sqliteTable(
-  "auth_logs",
+  "howler_auth_logs",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     homeId: text("home_id"),
@@ -314,13 +314,13 @@ export const authLogs = sqliteTable(
     durationMs: integer("duration_ms").notNull().default(0),
   },
   (t) => ({
-    byHomeTs: index("auth_logs_home_ts_idx").on(t.homeId, t.ts),
-    byTs: index("auth_logs_ts_idx").on(t.ts),
+    byHomeTs: index("howler_auth_logs_home_ts_idx").on(t.homeId, t.ts),
+    byTs: index("howler_auth_logs_ts_idx").on(t.ts),
   }),
 );
 
 export const deviceOutbox = sqliteTable(
-  "device_outbox",
+  "howler_device_outbox",
   {
     id: text("id").primaryKey(),
     deviceId: text("device_id").notNull().references(() => devices.id),
@@ -329,7 +329,7 @@ export const deviceOutbox = sqliteTable(
     deliveredAt: integer("delivered_at"),
   },
   (t) => ({
-    byDeviceUndelivered: index("outbox_dev_undelivered_idx").on(
+    byDeviceUndelivered: index("howler_outbox_dev_undelivered_idx").on(
       t.deviceId,
       t.deliveredAt,
     ),
@@ -343,7 +343,7 @@ export const deviceOutbox = sqliteTable(
 // and rollout rules in `rolloutRules` carve out per-device / per-home
 // canaries when needed.
 export const firmwareReleases = sqliteTable(
-  "firmware_releases",
+  "howler_firmware_releases",
   {
     version: text("version").primaryKey(),
     sha256: text("sha256").notNull(),
@@ -361,7 +361,7 @@ export const firmwareReleases = sqliteTable(
     yankedAt: integer("yanked_at"),
   },
   (t) => ({
-    byActiveVersion: index("firmware_releases_active_version_idx").on(
+    byActiveVersion: index("howler_firmware_releases_active_version_idx").on(
       t.active,
       t.version,
     ),

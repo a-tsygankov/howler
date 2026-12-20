@@ -1,22 +1,8 @@
 /// <reference types="@cloudflare/vitest-pool-workers" />
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
-import init0000 from "../migrations/0000_init.sql?raw";
-import init0001 from "../migrations/0001_auth.sql?raw";
-import init0002 from "../migrations/0002_home.sql?raw";
-import init0003 from "../migrations/0003_schedule_templates.sql?raw";
-import init0004 from "../migrations/0004_avatars.sql?raw";
-import init0005 from "../migrations/0005_push_subscriptions.sql?raw";
-import init0006 from "../migrations/0006_label_icons.sql?raw";
-import init0007 from "../migrations/0007_task_avatar_backfill.sql?raw";
-import init0008 from "../migrations/0008_rule_modified_at.sql?raw";
-import init0009 from "../migrations/0009_user_bg_color.sql?raw";
-// Required by the visibility predicate the ack/pending paths now run.
-// 0017's triggers reference homes.update_counter (0012), so order it
-// after.
-import init0012 from "../migrations/0012_update_counter.sql?raw";
-import init0014 from "../migrations/0014_user_admin.sql?raw";
-import init0017 from "../migrations/0017_device_name_and_assignment.sql?raw";
+// The whole schema on the shared feedme2-db (legacy 0000-0017, renamed howler_*).
+import baseline from "../migrations/0018_shared_db_baseline.sql?raw";
 import { clock, resetClock, setClock, TestClock } from "../src/clock.ts";
 import { consumeFireQueue } from "../src/services/fanout.ts";
 import type { Bindings, OccurrenceFireMessage } from "../src/env.ts";
@@ -53,32 +39,29 @@ const ONE_DAY_MS = 24 * ONE_HOUR_MS;
 import { applyMigrationSql } from "./helpers/migrations.ts";
 
 const applyMigrations = async () => {
-  await applyMigrationSql(env.DB, [
-    init0000, init0001, init0002, init0003, init0004, init0005,
-    init0006, init0007, init0008, init0009, init0012, init0014, init0017,
-  ]);
+  await applyMigrationSql(env.DB, [baseline]);
 };
 
 const reset = async () => {
   for (const t of [
-    "task_executions",
-    "occurrences",
-    "schedules",
-    "task_assignments",
-    "task_device_assignments",
-    "tasks",
-    "schedule_templates",
-    "task_results",
-    "labels",
-    "device_outbox",
-    "devices",
-    "login_qr_tokens",
-    "pending_pairings",
-    "auth_logs",
-    "push_subscriptions",
-    "avatars",
-    "users",
-    "homes",
+    "howler_task_executions",
+    "howler_occurrences",
+    "howler_schedules",
+    "howler_task_assignments",
+    "howler_task_device_assignments",
+    "howler_tasks",
+    "howler_schedule_templates",
+    "howler_task_results",
+    "howler_labels",
+    "howler_device_outbox",
+    "howler_devices",
+    "howler_login_qr_tokens",
+    "howler_pending_pairings",
+    "howler_auth_logs",
+    "howler_push_subscriptions",
+    "howler_avatars",
+    "howler_users",
+    "howler_homes",
   ]) {
     await env.DB.exec(`DELETE FROM ${t}`);
   }
@@ -98,7 +81,7 @@ const tickAndFire = async (): Promise<number> => {
   const nowSec = clock().nowSec();
   const { results: due } = await env.DB
     .prepare(
-      `SELECT id, next_fire_at FROM schedules
+      `SELECT id, next_fire_at FROM howler_schedules
        WHERE is_deleted = 0 AND next_fire_at IS NOT NULL AND next_fire_at <= ?`,
     )
     .bind(nowSec)
@@ -178,7 +161,7 @@ describe("7-day stability gate (Phase 3 → 4)", () => {
       // b) Every fire wrote exactly one occurrence row.
       const { results: occs } = await env.DB
         .prepare(
-          `SELECT id, due_at, fired_at, status FROM occurrences
+          `SELECT id, due_at, fired_at, status FROM howler_occurrences
            WHERE task_id = ? AND is_deleted = 0
            ORDER BY due_at ASC`,
         )
@@ -224,7 +207,7 @@ describe("7-day stability gate (Phase 3 → 4)", () => {
       // past time.
       const sched = await env.DB
         .prepare(
-          "SELECT next_fire_at FROM schedules WHERE task_id = ? AND is_deleted = 0",
+          "SELECT next_fire_at FROM howler_schedules WHERE task_id = ? AND is_deleted = 0",
         )
         .bind(task.id)
         .first<{ next_fire_at: number | null }>();
@@ -248,7 +231,7 @@ describe("7-day stability gate (Phase 3 → 4)", () => {
       );
       expect(ack2.status).toBe(200);
       const { results: execs } = await env.DB
-        .prepare("SELECT id FROM task_executions WHERE task_id = ?")
+        .prepare("SELECT id FROM howler_task_executions WHERE task_id = ?")
         .bind(task.id)
         .all<{ id: string }>();
       expect(execs).toHaveLength(1);

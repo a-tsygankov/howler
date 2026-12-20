@@ -79,7 +79,7 @@ export const ackOccurrence = async (
     // outside the live aggregate boundary but needed for the
     // denormalized snapshot we write into task_executions.
     const task = await db
-      .prepare("SELECT home_id, label_id, result_type_id FROM tasks WHERE id = ?")
+      .prepare("SELECT home_id, label_id, result_type_id FROM howler_tasks WHERE id = ?")
       .bind(occ.taskId)
       .first<TaskFields>();
     if (!task) return err("not-found");
@@ -91,7 +91,7 @@ export const ackOccurrence = async (
     let unit: string | null = null;
     if (task.result_type_id) {
       const rt = await db
-        .prepare("SELECT unit_name FROM task_results WHERE id = ?")
+        .prepare("SELECT unit_name FROM howler_task_results WHERE id = ?")
         .bind(task.result_type_id)
         .first<ResultTypeFields>();
       unit = rt?.unit_name ?? null;
@@ -107,7 +107,7 @@ export const ackOccurrence = async (
     uow.enqueue(
       db
         .prepare(
-          `INSERT INTO task_executions
+          `INSERT INTO howler_task_executions
              (id, home_id, task_id, occurrence_id, user_id, device_id,
               label_id, result_type_id, result_value, result_unit, notes, ts)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

@@ -102,7 +102,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const start = clock().nowMs();
     const { login, pin, tz } = c.req.valid("json");
     const taken = await c.env.DB.prepare(
-      "SELECT id FROM homes WHERE login = ? AND is_deleted = 0",
+      "SELECT id FROM howler_homes WHERE login = ? AND is_deleted = 0",
     )
       .bind(login)
       .first<{ id: string }>();
@@ -116,11 +116,11 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const nowSec = clock().nowSec();
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `INSERT INTO homes (id, display_name, login, pin_salt, pin_hash, tz, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_homes (id, display_name, login, pin_salt, pin_hash, tz, created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)`,
       ).bind(homeId, login, login, salt, hash, tz ?? "UTC", nowSec, nowSec),
       c.env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'User 1', ?, ?, 0)`,
       ).bind(userId, homeId, nowSec, nowSec),
     ]);
@@ -149,7 +149,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const start = clock().nowMs();
     const { login, pin } = c.req.valid("json");
     const home = await c.env.DB.prepare(
-      `SELECT id, display_name, login, pin_salt, pin_hash, tz FROM homes
+      `SELECT id, display_name, login, pin_salt, pin_hash, tz FROM howler_homes
        WHERE login = ? AND is_deleted = 0`,
     )
       .bind(login)
@@ -171,7 +171,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       return c.json({ error: "invalid credentials" }, 401);
     }
     const { results: users } = await c.env.DB.prepare(
-      `SELECT id, home_id, display_name, login FROM users
+      `SELECT id, home_id, display_name, login FROM howler_users
        WHERE home_id = ? AND is_deleted = 0
        ORDER BY created_at ASC`,
     )
@@ -206,7 +206,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       return c.json({ error: "invalid or expired selector token" }, 401);
     }
     const user = await c.env.DB.prepare(
-      `SELECT id, home_id, display_name, login FROM users
+      `SELECT id, home_id, display_name, login FROM howler_users
        WHERE id = ? AND home_id = ? AND is_deleted = 0`,
     )
       .bind(userId, payload.homeId)
@@ -237,7 +237,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     if (pairCode) {
       const pending = await c.env.DB.prepare(
         `SELECT device_id, expires_at, cancelled_at, confirmed_at
-         FROM pending_pairings WHERE pair_code = ?`,
+         FROM howler_pending_pairings WHERE pair_code = ?`,
       )
         .bind(pairCode)
         .first<{
@@ -264,11 +264,11 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
 
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `INSERT INTO homes (id, display_name, login, tz, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_homes (id, display_name, login, tz, created_at, updated_at, is_deleted)
          VALUES (?, ?, NULL, ?, ?, ?, 0)`,
       ).bind(homeId, displayName ?? "Home", tz ?? "UTC", nowSec, nowSec),
       c.env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'User 1', ?, ?, 0)`,
       ).bind(userId, homeId, nowSec, nowSec),
     ]);
@@ -280,13 +280,13 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       const deviceToken = await issueDeviceToken(homeId, pendingDeviceId, requireSecret(c.env));
       await c.env.DB.batch([
         c.env.DB.prepare(
-          `INSERT INTO devices (id, home_id, serial, hw_model, created_at, updated_at, is_deleted)
+          `INSERT INTO howler_devices (id, home_id, serial, hw_model, created_at, updated_at, is_deleted)
            VALUES (?, ?, ?, '', ?, ?, 0)
            ON CONFLICT(id) DO UPDATE SET home_id = excluded.home_id,
              updated_at = excluded.updated_at, is_deleted = 0`,
         ).bind(pendingDeviceId, homeId, pendingDeviceId.slice(0, 16), nowSec, nowSec),
         c.env.DB.prepare(
-          `UPDATE pending_pairings SET confirmed_at = ?, home_id = ?, device_token = ?
+          `UPDATE howler_pending_pairings SET confirmed_at = ?, home_id = ?, device_token = ?
            WHERE device_id = ?`,
         ).bind(nowSec, homeId, deviceToken, pendingDeviceId),
       ]);
@@ -315,13 +315,13 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
   .post("/me", requireAuth(), requireUser(), async (c) => {
     const u = c.get("user");
     const home = await c.env.DB.prepare(
-      `SELECT id, display_name, login, pin_salt, pin_hash, tz, avatar_id FROM homes
+      `SELECT id, display_name, login, pin_salt, pin_hash, tz, avatar_id FROM howler_homes
        WHERE id = ? AND is_deleted = 0`,
     )
       .bind(u.homeId)
       .first<HomeRow & { avatar_id: string | null }>();
     const user = await c.env.DB.prepare(
-      `SELECT id, home_id, display_name, login, avatar_id, is_admin FROM users
+      `SELECT id, home_id, display_name, login, avatar_id, is_admin FROM howler_users
        WHERE id = ? AND is_deleted = 0`,
     )
       .bind(u.userId)
@@ -357,7 +357,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const u = c.get("user");
     const { pin } = c.req.valid("json");
     const home = await c.env.DB.prepare(
-      "SELECT pin_salt, pin_hash, login FROM homes WHERE id = ?",
+      "SELECT pin_salt, pin_hash, login FROM howler_homes WHERE id = ?",
     )
       .bind(u.homeId)
       .first<{ pin_salt: string | null; pin_hash: string | null; login: string | null }>();
@@ -369,7 +369,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const { salt, hash } = await hashPin(pin);
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `UPDATE homes SET pin_salt = ?, pin_hash = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE howler_homes SET pin_salt = ?, pin_hash = ?, updated_at = ? WHERE id = ?`,
     )
       .bind(salt, hash, nowSec, u.homeId)
       .run();
@@ -383,7 +383,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const info = c.get("auth");
     if (info.type !== "device") return c.json({ error: "device-token-required" }, 403);
     const pair = await c.env.DB.prepare(
-      `SELECT id FROM devices
+      `SELECT id FROM howler_devices
        WHERE id = ? AND home_id = ? AND is_deleted = 0
        LIMIT 1`,
     )
@@ -397,7 +397,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const nowSec = clock().nowSec();
     const expiresAt = nowSec + QR_TOKEN_TTL_SEC;
     await c.env.DB.prepare(
-      `INSERT INTO login_qr_tokens (token, device_id, home_id, created_at, expires_at, consumed_at)
+      `INSERT INTO howler_login_qr_tokens (token, device_id, home_id, created_at, expires_at, consumed_at)
        VALUES (?, ?, ?, ?, ?, NULL)`,
     )
       .bind(token, info.deviceId, info.homeId, nowSec, expiresAt)
@@ -414,7 +414,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
     const { deviceId, token } = c.req.valid("json");
     const row = await c.env.DB.prepare(
       `SELECT home_id, expires_at, consumed_at, device_id
-       FROM login_qr_tokens WHERE token = ?`,
+       FROM howler_login_qr_tokens WHERE token = ?`,
     )
       .bind(token)
       .first<{
@@ -439,7 +439,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       return c.json({ error: "token already consumed" }, 410);
     }
     const res = await c.env.DB.prepare(
-      "UPDATE login_qr_tokens SET consumed_at = ? WHERE token = ? AND consumed_at IS NULL",
+      "UPDATE howler_login_qr_tokens SET consumed_at = ? WHERE token = ? AND consumed_at IS NULL",
     )
       .bind(nowSec, token)
       .run();
@@ -447,7 +447,7 @@ export const authRouter = new Hono<{ Bindings: Bindings; Variables: AuthVars }>(
       return c.json({ error: "token already consumed" }, 410);
     }
     const { results: users } = await c.env.DB.prepare(
-      `SELECT id, home_id, display_name, login FROM users
+      `SELECT id, home_id, display_name, login FROM howler_users
        WHERE home_id = ? AND is_deleted = 0
        ORDER BY created_at ASC`,
     )

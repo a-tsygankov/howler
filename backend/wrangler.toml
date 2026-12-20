@@ -4,16 +4,22 @@ compatibility_date = "2025-01-01"
 compatibility_flags = ["nodejs_compat"]
 
 # Run once to provision, then paste IDs in below:
-#   wrangler d1 create howler-db
 #   wrangler r2 bucket create howler-firmware
 #   wrangler r2 bucket create howler-avatars
 #   wrangler queues create occurrence-fire
 
+# Shared database (Dec 2026): howler moved off its own howler-db into
+# feedme2-db to stay under the free plan's 10-database limit. All howler
+# tables, indexes and triggers there are prefixed howler_, and wrangler
+# tracks howler's migrations in howler_d1_migrations so they never mix
+# with feedme2's d1_migrations. The legacy howler-db is kept, untouched,
+# until it is deleted by hand.
 [[d1_databases]]
 binding = "DB"
-database_name = "howler-db"
-database_id = "39b29c7a-28b2-4bdf-93cd-bdb9cb031488"
+database_name = "feedme2-db"
+database_id = "26f85bd9-ebb1-4bd3-9798-8cbd420481e3"
 migrations_dir = "migrations"
+migrations_table = "howler_d1_migrations"
 
 [[r2_buckets]]
 binding = "FIRMWARE"

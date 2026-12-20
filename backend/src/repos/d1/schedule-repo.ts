@@ -42,7 +42,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
 
   async findById(id: ScheduleId): Promise<Schedule | null> {
     const row = await this.d1
-      .prepare("SELECT * FROM schedules WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT * FROM howler_schedules WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<ScheduleRow>();
     return row ? rowToSchedule(row) : null;
@@ -54,7 +54,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
       const limit = (spec.params["limit"] as number | undefined) ?? 100;
       const { results } = await this.d1
         .prepare(
-          `SELECT * FROM schedules
+          `SELECT * FROM howler_schedules
            WHERE next_fire_at IS NOT NULL AND next_fire_at <= ? AND is_deleted = 0
            ORDER BY next_fire_at ASC LIMIT ?`,
         )
@@ -65,7 +65,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
     if (spec.tag === "ForTask") {
       const taskId = spec.params["taskId"] as string;
       const { results } = await this.d1
-        .prepare("SELECT * FROM schedules WHERE task_id = ? AND is_deleted = 0")
+        .prepare("SELECT * FROM howler_schedules WHERE task_id = ? AND is_deleted = 0")
         .bind(taskId)
         .all<ScheduleRow>();
       return results.map(rowToSchedule);
@@ -77,7 +77,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
     this.uow.enqueue(
       this.d1
         .prepare(
-          `INSERT INTO schedules
+          `INSERT INTO howler_schedules
              (id, task_id, template_id, rule_json, tz, next_fire_at,
               created_at, updated_at, rule_modified_at, is_deleted)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -102,7 +102,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
     this.uow.enqueue(
       this.d1
         .prepare(
-          `UPDATE schedules SET
+          `UPDATE howler_schedules SET
              template_id = ?, rule_json = ?, tz = ?, next_fire_at = ?,
              updated_at = ?, rule_modified_at = ?, is_deleted = ?
            WHERE id = ?`,
@@ -125,7 +125,7 @@ export class D1ScheduleRepository implements IRepository<Schedule, ScheduleId> {
     const now = clock().nowMs();
     this.uow.enqueue(
       this.d1
-        .prepare("UPDATE schedules SET is_deleted = 1, updated_at = ? WHERE id = ?")
+        .prepare("UPDATE howler_schedules SET is_deleted = 1, updated_at = ? WHERE id = ?")
         .bind(now, id),
     );
     return Promise.resolve();

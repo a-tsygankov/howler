@@ -61,7 +61,7 @@ export const usersRouter = new Hono<{
       .prepare(
         `SELECT id, home_id, display_name, login, avatar_id, bg_color,
            created_at, updated_at
-         FROM users WHERE home_id = ? AND is_deleted = 0
+         FROM howler_users WHERE home_id = ? AND is_deleted = 0
          ORDER BY created_at ASC`,
       )
       .bind(homeId)
@@ -75,7 +75,7 @@ export const usersRouter = new Hono<{
 
     if (login) {
       const taken = await c.env.DB
-        .prepare("SELECT id FROM users WHERE login = ? AND is_deleted = 0")
+        .prepare("SELECT id FROM howler_users WHERE login = ? AND is_deleted = 0")
         .bind(login)
         .first<{ id: string }>();
       if (taken) return c.json({ error: "login already taken" }, 409);
@@ -84,7 +84,7 @@ export const usersRouter = new Hono<{
     const id = newUuid();
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `INSERT INTO users (id, home_id, display_name, login, created_at, updated_at, is_deleted)
+      `INSERT INTO howler_users (id, home_id, display_name, login, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, ?, ?, ?, 0)`,
     )
       .bind(id, u.homeId, displayName, login ?? null, nowSec, nowSec)
@@ -109,7 +109,7 @@ export const usersRouter = new Hono<{
     const id = c.req.param("id");
     const patch = c.req.valid("json");
     const row = await c.env.DB
-      .prepare("SELECT home_id FROM users WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_users WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!row || row.home_id !== u.homeId) {
@@ -133,7 +133,7 @@ export const usersRouter = new Hono<{
     sets.push("updated_at = ?");
     binds.push(clock().nowSec());
     binds.push(id);
-    await c.env.DB.prepare(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`)
+    await c.env.DB.prepare(`UPDATE howler_users SET ${sets.join(", ")} WHERE id = ?`)
       .bind(...binds)
       .run();
     return c.body(null, 204);
@@ -152,7 +152,7 @@ export const usersRouter = new Hono<{
     if (id === u.userId) return c.json({ error: "cannot delete yourself" }, 400);
 
     const target = await c.env.DB
-      .prepare("SELECT home_id FROM users WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT home_id FROM howler_users WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<{ home_id: string }>();
     if (!target || target.home_id !== u.homeId) {
@@ -161,7 +161,7 @@ export const usersRouter = new Hono<{
 
     const remaining = await c.env.DB
       .prepare(
-        "SELECT COUNT(*) AS n FROM users WHERE home_id = ? AND is_deleted = 0 AND id != ?",
+        "SELECT COUNT(*) AS n FROM howler_users WHERE home_id = ? AND is_deleted = 0 AND id != ?",
       )
       .bind(u.homeId, id)
       .first<{ n: number }>();
@@ -176,14 +176,14 @@ export const usersRouter = new Hono<{
     // private → those get tombstoned in the same batch.
     const { results: orphaned } = await c.env.DB
       .prepare(
-        `SELECT t.id FROM tasks t
+        `SELECT t.id FROM howler_tasks t
          WHERE t.home_id = ? AND t.is_deleted = 0 AND t.is_private = 1
            AND EXISTS (
-             SELECT 1 FROM task_assignments a
+             SELECT 1 FROM howler_task_assignments a
              WHERE a.task_id = t.id AND a.user_id = ?
            )
            AND NOT EXISTS (
-             SELECT 1 FROM task_assignments a
+             SELECT 1 FROM howler_task_assignments a
              WHERE a.task_id = t.id AND a.user_id != ?
            )`,
       )
@@ -192,14 +192,14 @@ export const usersRouter = new Hono<{
 
     const ops: D1PreparedStatement[] = [
       c.env.DB.prepare(
-        "UPDATE users SET is_deleted = 1, updated_at = ? WHERE id = ?",
+        "UPDATE howler_users SET is_deleted = 1, updated_at = ? WHERE id = ?",
       ).bind(nowSec, id),
-      c.env.DB.prepare("DELETE FROM task_assignments WHERE user_id = ?").bind(id),
+      c.env.DB.prepare("DELETE FROM howler_task_assignments WHERE user_id = ?").bind(id),
     ];
     for (const t of orphaned) {
       ops.push(
         c.env.DB.prepare(
-          "UPDATE tasks SET is_deleted = 1, updated_at = ? WHERE id = ?",
+          "UPDATE howler_tasks SET is_deleted = 1, updated_at = ? WHERE id = ?",
         ).bind(nowMs, t.id),
       );
     }

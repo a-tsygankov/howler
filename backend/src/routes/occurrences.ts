@@ -45,7 +45,7 @@ export const occurrencesRouter = new Hono<{
     // not ackable. 404 keeps it unprobeable; a missing occurrence
     // falls through to the service's own not-found.
     const occRow = await c.env.DB
-      .prepare("SELECT task_id FROM occurrences WHERE id = ?")
+      .prepare("SELECT task_id FROM howler_occurrences WHERE id = ?")
       .bind(occId)
       .first<{ task_id: string }>();
     if (occRow) {

@@ -34,7 +34,7 @@ export const pushRouter = new Hono<{
     const nowSec = clock().nowSec();
     const id = newUuid();
     await c.env.DB.prepare(
-      `INSERT INTO push_subscriptions (id, home_id, user_id, endpoint, p256dh, auth_secret, user_agent, created_at, updated_at, is_deleted)
+      `INSERT INTO howler_push_subscriptions (id, home_id, user_id, endpoint, p256dh, auth_secret, user_agent, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
        ON CONFLICT(endpoint) DO UPDATE SET
          home_id = excluded.home_id,
@@ -65,7 +65,7 @@ export const pushRouter = new Hono<{
     const { endpoint } = c.req.valid("json");
     const nowSec = clock().nowSec();
     await c.env.DB.prepare(
-      `UPDATE push_subscriptions SET is_deleted = 1, updated_at = ?
+      `UPDATE howler_push_subscriptions SET is_deleted = 1, updated_at = ?
        WHERE endpoint = ? AND user_id = ?`,
     )
       .bind(nowSec, endpoint, u.userId)

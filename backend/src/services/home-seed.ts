@@ -88,7 +88,7 @@ export const seedHomeDefaults = async (
   const labelStmts = DEFAULT_LABELS.map((l) =>
     db
       .prepare(
-        `INSERT INTO labels (id, home_id, display_name, color, icon, system, sort_order, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_labels (id, home_id, display_name, color, icon, system, sort_order, created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 0)`,
       )
       .bind(newUuid(), homeId, l.display_name, l.color, l.icon, l.sort_order, nowSec, nowSec),
@@ -96,7 +96,7 @@ export const seedHomeDefaults = async (
   const resultStmts = DEFAULT_TASK_RESULTS.map((r) =>
     db
       .prepare(
-        `INSERT INTO task_results (id, home_id, display_name, unit_name, min_value, max_value, step, default_value, use_last_value, system, sort_order, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_task_results (id, home_id, display_name, unit_name, min_value, max_value, step, default_value, use_last_value, system, sort_order, created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, 0)`,
       )
       .bind(
@@ -117,7 +117,7 @@ export const seedHomeDefaults = async (
   const templateStmts = DEFAULT_SCHEDULE_TEMPLATES.map((t) =>
     db
       .prepare(
-        `INSERT INTO schedule_templates (id, home_id, display_name, description, rule_json, system, sort_order, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_schedule_templates (id, home_id, display_name, description, rule_json, system, sort_order, created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, 0)`,
       )
       .bind(

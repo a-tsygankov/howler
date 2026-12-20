@@ -91,14 +91,14 @@ export const dashboardRouter = new Hono<{
     // (if admin) everything; a device sees only shared tasks. Built as
     // a SQL predicate so the filter happens in the read, not in JS.
     const principal = await resolvePrincipal(c.env.DB, c.get("auth"));
-    const pred = visibleTasksPredicate(principal, "tasks");
+    const pred = visibleTasksPredicate(principal, "howler_tasks");
 
     const { results: tasks } = await c.env.DB
       .prepare(
         `SELECT id, home_id, creator_user_id, title, description, priority,
            kind, deadline_hint, avatar_id, label_id, result_type_id,
            is_private, active, created_at, updated_at
-         FROM tasks
+         FROM howler_tasks
          WHERE home_id = ? AND is_deleted = 0 AND active = 1 AND ${pred.sql}`,
       )
       .bind(homeId, ...pred.binds)
@@ -126,14 +126,14 @@ export const dashboardRouter = new Hono<{
       c.env.DB
         .prepare(
           `SELECT task_id, rule_json, updated_at, rule_modified_at
-           FROM schedules
+           FROM howler_schedules
            WHERE task_id IN (${placeholders}) AND is_deleted = 0`,
         )
         .bind(...taskIds)
         .all<ScheduleRow>(),
       c.env.DB
         .prepare(
-          `SELECT task_id, MAX(ts) AS ts FROM task_executions
+          `SELECT task_id, MAX(ts) AS ts FROM howler_task_executions
            WHERE task_id IN (${placeholders})
            GROUP BY task_id`,
         )
@@ -143,7 +143,7 @@ export const dashboardRouter = new Hono<{
         ? Promise.resolve({ results: [] as Array<{ id: string; icon: string | null }> })
         : c.env.DB
             .prepare(
-              `SELECT id, icon FROM labels
+              `SELECT id, icon FROM howler_labels
                WHERE id IN (${labelIds.map(() => "?").join(",")})
                  AND is_deleted = 0`,
             )
@@ -151,14 +151,14 @@ export const dashboardRouter = new Hono<{
             .all<{ id: string; icon: string | null }>(),
       c.env.DB
         .prepare(
-          `SELECT task_id, user_id FROM task_assignments
+          `SELECT task_id, user_id FROM howler_task_assignments
            WHERE task_id IN (${placeholders})`,
         )
         .bind(...taskIds)
         .all<{ task_id: string; user_id: string }>(),
       c.env.DB
         .prepare(
-          `SELECT task_id, device_id FROM task_device_assignments
+          `SELECT task_id, device_id FROM howler_task_device_assignments
            WHERE task_id IN (${placeholders})`,
         )
         .bind(...taskIds)

@@ -29,7 +29,7 @@ export const resolvePrincipal = async (
     return { type: "device", deviceId: auth.deviceId, homeId: auth.homeId };
   }
   const row = await db
-    .prepare("SELECT is_admin FROM users WHERE id = ? AND is_deleted = 0")
+    .prepare("SELECT is_admin FROM howler_users WHERE id = ? AND is_deleted = 0")
     .bind(auth.userId)
     .first<{ is_admin: number }>();
   return {
@@ -52,10 +52,10 @@ export interface SqlPredicate {
 ///   * user   — shared OR you're an assignee OR you're the creator.
 export const visibleTasksPredicate = (
   principal: Principal,
-  alias = "tasks",
+  alias = "howler_tasks",
 ): SqlPredicate => {
   const noUserTargets =
-    `NOT EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = ${alias}.id)`;
+    `NOT EXISTS (SELECT 1 FROM howler_task_assignments ta WHERE ta.task_id = ${alias}.id)`;
   if (principal.type === "device") {
     return { sql: noUserTargets, binds: [] };
   }
@@ -64,7 +64,7 @@ export const visibleTasksPredicate = (
   }
   const sql =
     `(${noUserTargets}` +
-    ` OR EXISTS (SELECT 1 FROM task_assignments ta WHERE ta.task_id = ${alias}.id AND ta.user_id = ?)` +
+    ` OR EXISTS (SELECT 1 FROM howler_task_assignments ta WHERE ta.task_id = ${alias}.id AND ta.user_id = ?)` +
     ` OR ${alias}.creator_user_id = ?)`;
   return { sql, binds: [principal.userId, principal.userId] };
 };
@@ -97,7 +97,7 @@ export const isTaskAccessible = async (
   const { sql, binds } = visibleTasksPredicate(principal, "t");
   const row = await db
     .prepare(
-      `SELECT 1 AS ok FROM tasks t
+      `SELECT 1 AS ok FROM howler_tasks t
        WHERE t.id = ? AND t.home_id = ? AND t.is_deleted = 0 AND ${sql}`,
     )
     .bind(taskId, principal.homeId, ...binds)
@@ -117,7 +117,7 @@ export const visibleTaskIdSubset = async (
   const placeholders = taskIds.map(() => "?").join(",");
   const { results } = await db
     .prepare(
-      `SELECT t.id FROM tasks t
+      `SELECT t.id FROM howler_tasks t
        WHERE t.id IN (${placeholders}) AND t.home_id = ? AND t.is_deleted = 0 AND ${sql}`,
     )
     .bind(...taskIds, principal.homeId, ...binds)

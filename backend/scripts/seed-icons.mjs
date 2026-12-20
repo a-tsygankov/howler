@@ -1,5 +1,5 @@
 // Rasterize the webapp's Icon Set A barrel into 24×24 1-bit bitmaps
-// and emit a SQL seed file that bulk-inserts them into the `icons`
+// and emit a SQL seed file that bulk-inserts them into the `howler_icons`
 // D1 table. The output ships as the next migration so a fresh
 // migrate run primes the table; reruns are idempotent because every
 // INSERT uses ON CONFLICT(name) DO UPDATE SET ... = excluded.
@@ -10,7 +10,9 @@
 // of the icon geometry to drift.
 //
 // Usage:
-//   node backend/scripts/seed-icons.mjs > backend/migrations/0011_seed_icons.sql
+//   node backend/scripts/seed-icons.mjs > backend/migrations/NNNN_reseed_icons.sql
+//   (a NEW numbered migration: applied ones are never edited; the table is
+//   howler_icons on the shared feedme2-db since Dec 2026)
 //
 // The script is intentionally lightweight (no Babel / no AST parser)
 // — it scans Icon.tsx for `case "<name>":` blocks and the SVG return
@@ -174,7 +176,7 @@ async function main() {
     const hash     = crypto.createHash("sha1").update(bitmap).digest("hex");
     const blobLit  = bytesToHexLiteral(bitmap);
     console.log(``);
-    console.log(`INSERT INTO icons (name, format_version, width, height, bitmap, content_hash, updated_at)`);
+    console.log(`INSERT INTO howler_icons (name, format_version, width, height, bitmap, content_hash, updated_at)`);
     console.log(`VALUES ('${name}', 1, ${SIZE}, ${SIZE}, ${blobLit}, '${hash}', ${nowSec})`);
     console.log(`ON CONFLICT(name) DO UPDATE SET`);
     console.log(`  format_version = excluded.format_version,`);

@@ -57,7 +57,7 @@ export class D1TaskRepository implements IRepository<Task, TaskId> {
 
   async findById(id: TaskId): Promise<Task | null> {
     const row = await this.d1
-      .prepare("SELECT * FROM tasks WHERE id = ? AND is_deleted = 0")
+      .prepare("SELECT * FROM howler_tasks WHERE id = ? AND is_deleted = 0")
       .bind(id)
       .first<TaskRow>();
     return row ? rowToTask(row) : null;
@@ -68,7 +68,7 @@ export class D1TaskRepository implements IRepository<Task, TaskId> {
       const homeId = spec.params["homeId"] as string;
       const { results } = await this.d1
         .prepare(
-          `SELECT * FROM tasks WHERE home_id = ? AND is_deleted = 0
+          `SELECT * FROM howler_tasks WHERE home_id = ? AND is_deleted = 0
            ORDER BY updated_at DESC`,
         )
         .bind(homeId)
@@ -82,7 +82,7 @@ export class D1TaskRepository implements IRepository<Task, TaskId> {
     this.uow.enqueue(
       this.d1
         .prepare(
-          `INSERT INTO tasks
+          `INSERT INTO howler_tasks
            (id, home_id, creator_user_id, title, description, priority, kind,
             deadline_hint, avatar_id, label_id, result_type_id, is_private,
             active, created_at, updated_at, is_deleted)
@@ -114,7 +114,7 @@ export class D1TaskRepository implements IRepository<Task, TaskId> {
     this.uow.enqueue(
       this.d1
         .prepare(
-          `UPDATE tasks SET
+          `UPDATE howler_tasks SET
              title = ?, description = ?, priority = ?, kind = ?,
              deadline_hint = ?, avatar_id = ?, label_id = ?,
              result_type_id = ?, is_private = ?, active = ?,
@@ -144,7 +144,7 @@ export class D1TaskRepository implements IRepository<Task, TaskId> {
     const now = clock().nowMs();
     this.uow.enqueue(
       this.d1
-        .prepare("UPDATE tasks SET is_deleted = 1, updated_at = ? WHERE id = ?")
+        .prepare("UPDATE howler_tasks SET is_deleted = 1, updated_at = ? WHERE id = ?")
         .bind(now, id),
     );
     return Promise.resolve();

@@ -281,7 +281,7 @@ export const dispatchPushForOccurrence = async (
   if (!env.PUSH_VAPID_PRIVATE_KEY) return;
 
   const task = await env.DB
-    .prepare("SELECT title, home_id FROM tasks WHERE id = ? AND is_deleted = 0")
+    .prepare("SELECT title, home_id FROM howler_tasks WHERE id = ? AND is_deleted = 0")
     .bind(taskId)
     .first<TaskInfo>();
   if (!task) return;
@@ -289,7 +289,7 @@ export const dispatchPushForOccurrence = async (
   const { results: subs } = await env.DB
     .prepare(
       `SELECT id, endpoint, p256dh, auth_secret, user_id
-       FROM push_subscriptions
+       FROM howler_push_subscriptions
        WHERE home_id = ? AND is_deleted = 0`,
     )
     .bind(task.home_id)
@@ -323,7 +323,7 @@ export const dispatchPushForOccurrence = async (
     const placeholders = dead.map(() => "?").join(",");
     await env.DB
       .prepare(
-        `UPDATE push_subscriptions SET is_deleted = 1, updated_at = ?
+        `UPDATE howler_push_subscriptions SET is_deleted = 1, updated_at = ?
          WHERE id IN (${placeholders})`,
       )
       .bind(clock().nowSec(), ...dead)

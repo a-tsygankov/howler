@@ -2,23 +2,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { env, SELF } from "cloudflare:test";
 // Inline the SQL at build time (workerd has no fs).
-import init0000 from "../migrations/0000_init.sql?raw";
-import init0001 from "../migrations/0001_auth.sql?raw";
-import init0002 from "../migrations/0002_home.sql?raw";
-import init0003 from "../migrations/0003_schedule_templates.sql?raw";
-import init0004 from "../migrations/0004_avatars.sql?raw";
-import init0005 from "../migrations/0005_push_subscriptions.sql?raw";
-import init0006 from "../migrations/0006_label_icons.sql?raw";
-import init0007 from "../migrations/0007_task_avatar_backfill.sql?raw";
-import init0008 from "../migrations/0008_rule_modified_at.sql?raw";
-import init0009 from "../migrations/0009_user_bg_color.sql?raw";
-import init0010 from "../migrations/0010_icons.sql?raw";
-import init0012 from "../migrations/0012_update_counter.sql?raw";
-import init0013 from "../migrations/0013_firmware_releases.sql?raw";
-import init0014 from "../migrations/0014_user_admin.sql?raw";
-import init0015 from "../migrations/0015_label_avatars.sql?raw";
-import init0016 from "../migrations/0016_avatar_1bit.sql?raw";
-import init0017 from "../migrations/0017_device_name_and_assignment.sql?raw";
+// The whole schema on the shared feedme2-db (legacy 0000-0017, renamed howler_*).
+import baseline from "../migrations/0018_shared_db_baseline.sql?raw";
 
 import { applyMigrationSql } from "./helpers/migrations.ts";
 
@@ -28,36 +13,32 @@ const applyMigrations = async () => {
   // own minimal rows directly via env.DB.exec. Keeping 0011 out of
   // the bulk migration loop preserves boot speed; 0010 (the table
   // schema) IS applied so the tests can INSERT against `icons`.
-  await applyMigrationSql(env.DB, [
-    init0000, init0001, init0002, init0003, init0004, init0005,
-    init0006, init0007, init0008, init0009, init0010, init0012,
-    init0013, init0014, init0015, init0016, init0017,
-  ]);
+  await applyMigrationSql(env.DB, [baseline]);
 };
 
 const reset = async () => {
   // Clear app tables between tests. Order matters for FK references.
   for (const t of [
-    "task_executions",
-    "occurrences",
-    "schedules",
-    "task_assignments",
-    "task_device_assignments",
-    "tasks",
-    "schedule_templates",
-    "task_results",
-    "labels",
-    "device_outbox",
-    "devices",
-    "login_qr_tokens",
-    "pending_pairings",
-    "auth_logs",
-    "push_subscriptions",
-    "avatars",
-    "icons",
-    "firmware_releases",
-    "users",
-    "homes",
+    "howler_task_executions",
+    "howler_occurrences",
+    "howler_schedules",
+    "howler_task_assignments",
+    "howler_task_device_assignments",
+    "howler_tasks",
+    "howler_schedule_templates",
+    "howler_task_results",
+    "howler_labels",
+    "howler_device_outbox",
+    "howler_devices",
+    "howler_login_qr_tokens",
+    "howler_pending_pairings",
+    "howler_auth_logs",
+    "howler_push_subscriptions",
+    "howler_avatars",
+    "howler_icons",
+    "howler_firmware_releases",
+    "howler_users",
+    "howler_homes",
   ]) {
     await env.DB.exec(`DELETE FROM ${t}`);
   }
@@ -360,7 +341,7 @@ describe("tasks + occurrences", () => {
     const now = Date.now();
     await env.DB
       .prepare(
-        `INSERT INTO occurrences (id, task_id, due_at, status,
+        `INSERT INTO howler_occurrences (id, task_id, due_at, status,
            created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, 'PENDING', ?, ?, 0)`,
       )
@@ -393,7 +374,7 @@ describe("tasks + occurrences", () => {
     // task_executions is append-only — even after re-ack, exactly
     // one row.
     const { results } = await env.DB
-      .prepare("SELECT id FROM task_executions WHERE task_id = ?")
+      .prepare("SELECT id FROM howler_task_executions WHERE task_id = ?")
       .bind(task.id)
       .all<{ id: string }>();
     expect(results).toHaveLength(1);
@@ -406,7 +387,7 @@ describe("tasks + occurrences", () => {
     // Look up a system task_result type (Grams) to attach.
     const { results: types } = await env.DB
       .prepare(
-        "SELECT id, unit_name FROM task_results WHERE home_id = ? AND display_name = 'Grams'",
+        "SELECT id, unit_name FROM howler_task_results WHERE home_id = ? AND display_name = 'Grams'",
       )
       .bind(homeId)
       .all<{ id: string; unit_name: string }>();
@@ -429,7 +410,7 @@ describe("tasks + occurrences", () => {
     const now = Date.now();
     await env.DB
       .prepare(
-        `INSERT INTO occurrences (id, task_id, due_at, status,
+        `INSERT INTO howler_occurrences (id, task_id, due_at, status,
            created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, 'PENDING', ?, ?, 0)`,
       )
@@ -448,7 +429,7 @@ describe("tasks + occurrences", () => {
 
     const row = await env.DB
       .prepare(
-        "SELECT result_value, result_unit, notes FROM task_executions WHERE task_id = ?",
+        "SELECT result_value, result_unit, notes FROM howler_task_executions WHERE task_id = ?",
       )
       .bind(task.id)
       .first<{ result_value: number; result_unit: string; notes: string }>();
@@ -483,7 +464,7 @@ describe("tasks + occurrences", () => {
       // seeder ran and returns the canonical UUID.
       const seeded = await env.DB
         .prepare(
-          "SELECT id FROM task_results WHERE home_id = ? AND display_name = ? AND is_deleted = 0",
+          "SELECT id FROM howler_task_results WHERE home_id = ? AND display_name = ? AND is_deleted = 0",
         )
         .bind(homeId, type)
         .first<{ id: string }>();
@@ -659,7 +640,7 @@ describe("device-token authorization (firmware-side mark-done)", () => {
     // the UserPicker), device_id populated from the token.
     const row = await env.DB
       .prepare(
-        "SELECT user_id, device_id FROM task_executions WHERE id = ?",
+        "SELECT user_id, device_id FROM howler_task_executions WHERE id = ?",
       )
       .bind(executionId)
       .first<{ user_id: string | null; device_id: string | null }>();
@@ -776,7 +757,7 @@ describe("task completion propagates to all clients", () => {
     const nowMs = Date.now();
     await env.DB
       .prepare(
-        `INSERT INTO occurrences (id, task_id, due_at, status,
+        `INSERT INTO howler_occurrences (id, task_id, due_at, status,
            created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, 'PENDING', ?, ?, 0)`,
       )
@@ -818,7 +799,7 @@ describe("task completion propagates to all clients", () => {
 
     // ── (a) DB state ─────────────────────────────────────────
     const occRow = await env.DB
-      .prepare("SELECT status, acked_at, acked_by_device_id FROM occurrences WHERE id = ?")
+      .prepare("SELECT status, acked_at, acked_by_device_id FROM howler_occurrences WHERE id = ?")
       .bind(occId)
       .first<{
         status: string;
@@ -830,7 +811,7 @@ describe("task completion propagates to all clients", () => {
     expect(occRow?.acked_by_device_id).not.toBeNull();
 
     const execRows = await env.DB
-      .prepare("SELECT id, ts, device_id FROM task_executions WHERE task_id = ?")
+      .prepare("SELECT id, ts, device_id FROM howler_task_executions WHERE task_id = ?")
       .bind(task.id)
       .all<{ id: string; ts: number; device_id: string | null }>();
     expect(execRows.results).toHaveLength(1);
@@ -1103,7 +1084,7 @@ describe("OTA — firmware release advisory (Phase 6 foundation)", () => {
   }) => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB.prepare(
-      `INSERT INTO firmware_releases
+      `INSERT INTO howler_firmware_releases
          (version, sha256, r2_key, size_bytes, rollout_rules, active, created_at, promoted_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
@@ -1235,7 +1216,7 @@ describe("OTA — firmware release advisory (Phase 6 foundation)", () => {
     // tests short-circuit by inserting directly.)
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB.prepare(
-      `INSERT INTO devices (id, home_id, serial, hw_model, fw_version, created_at, updated_at, is_deleted)
+      `INSERT INTO howler_devices (id, home_id, serial, hw_model, fw_version, created_at, updated_at, is_deleted)
        VALUES (?, ?, ?, 'crowpanel', '0.3.0', ?, ?, 0)`,
     )
       .bind(deviceId, homeId, "S-" + deviceId.slice(0, 6), nowSec, nowSec)
@@ -1264,7 +1245,7 @@ describe("OTA — firmware release advisory (Phase 6 foundation)", () => {
     // Persistence: devices.fw_version landed on the row + last_seen
     // ticked forward.
     const row = await env.DB
-      .prepare("SELECT fw_version, last_seen_at FROM devices WHERE id = ?")
+      .prepare("SELECT fw_version, last_seen_at FROM howler_devices WHERE id = ?")
       .bind(deviceId)
       .first<{ fw_version: string; last_seen_at: number | null }>();
     expect(row?.fw_version).toBe("0.3.0");
@@ -1322,14 +1303,14 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB
       .prepare(
-        `INSERT OR IGNORE INTO homes (id, display_name, tz, created_at, updated_at, is_deleted)
+        `INSERT OR IGNORE INTO howler_homes (id, display_name, tz, created_at, updated_at, is_deleted)
          VALUES (?, 'admin-test', 'UTC', ?, ?, 0)`,
       )
       .bind(ADMIN_HOME_ID, nowSec, nowSec)
       .run();
     await env.DB
       .prepare(
-        `INSERT OR IGNORE INTO users
+        `INSERT OR IGNORE INTO howler_users
            (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES (?, ?, 'member', ?, ?, 0, ?)`,
       )
@@ -1411,34 +1392,34 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
 
     await env.DB.batch([
       env.DB.prepare(
-        `INSERT INTO homes (id, display_name, tz, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_homes (id, display_name, tz, created_at, updated_at, is_deleted)
          VALUES (?, 'h1', 'UTC', ?, ?, 0)`,
       ).bind(home1, t(0), t(0)),
       env.DB.prepare(
-        `INSERT INTO homes (id, display_name, tz, created_at, updated_at, is_deleted)
+        `INSERT INTO howler_homes (id, display_name, tz, created_at, updated_at, is_deleted)
          VALUES (?, 'h2', 'UTC', ?, ?, 0)`,
       ).bind(home2, t(0), t(0)),
       // Home 1 — three users, ts = 100, 200, 300 (insert in
       // reverse so PK ordering can't accidentally make it work).
       env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES ('h1u3' || ?, ?, 'u3', 300, 300, 0, 0)`,
       ).bind("0".repeat(28), home1),
       env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES ('h1u2' || ?, ?, 'u2', 200, 200, 0, 0)`,
       ).bind("0".repeat(28), home1),
       env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES ('h1u1' || ?, ?, 'u1', 100, 100, 0, 0)`,
       ).bind("0".repeat(28), home1),
       // Home 2 — two users, ts = 500, 400 (also reverse).
       env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES ('h2u2' || ?, ?, 'u2', 500, 500, 0, 0)`,
       ).bind("0".repeat(28), home2),
       env.DB.prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES ('h2u1' || ?, ?, 'u1', 400, 400, 0, 0)`,
       ).bind("0".repeat(28), home2),
     ]);
@@ -1448,13 +1429,13 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     // is_admin = 1 is already correct).
     await env.DB
       .prepare(
-        `UPDATE users
+        `UPDATE howler_users
          SET is_admin = 1
          WHERE is_deleted = 0
            AND created_at = (
              SELECT MIN(created_at)
-             FROM users u2
-             WHERE u2.home_id = users.home_id
+             FROM howler_users u2
+             WHERE u2.home_id = howler_users.home_id
                AND u2.is_deleted = 0
            )`,
       )
@@ -1464,7 +1445,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     // Home 2: u1 (created_at=400) is admin; u2 is not.
     const home1Rows = await env.DB
       .prepare(
-        "SELECT display_name, is_admin FROM users WHERE home_id = ? ORDER BY created_at",
+        "SELECT display_name, is_admin FROM howler_users WHERE home_id = ? ORDER BY created_at",
       )
       .bind(home1)
       .all<{ display_name: string; is_admin: number }>();
@@ -1473,7 +1454,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
 
     const home2Rows = await env.DB
       .prepare(
-        "SELECT display_name, is_admin FROM users WHERE home_id = ? ORDER BY created_at",
+        "SELECT display_name, is_admin FROM howler_users WHERE home_id = ? ORDER BY created_at",
       )
       .bind(home2)
       .all<{ display_name: string; is_admin: number }>();
@@ -1505,7 +1486,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     // DB confirms the row landed inactive (no accidental promotions).
     const row = await env.DB
       .prepare(
-        "SELECT active, promoted_at FROM firmware_releases WHERE version = ?",
+        "SELECT active, promoted_at FROM howler_firmware_releases WHERE version = ?",
       )
       .bind("1.4.2")
       .first<{ active: number; promoted_at: number | null }>();
@@ -1546,7 +1527,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     const { token } = await mintAdminToken();
 
     for (const bad of [
-      "1.4.2; DROP TABLE firmware_releases",
+      "1.4.2; DROP TABLE howler_firmware_releases",
       "../1.4.2",
       "1",
       "1.4.2-with spaces",
@@ -1631,7 +1612,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
 
     const promotedRow = await env.DB
       .prepare(
-        "SELECT active, promoted_at, yanked_at FROM firmware_releases WHERE version = ?",
+        "SELECT active, promoted_at, yanked_at FROM howler_firmware_releases WHERE version = ?",
       )
       .bind("3.0.0")
       .first<{
@@ -1664,7 +1645,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
 
     const yankedRow = await env.DB
       .prepare(
-        "SELECT active, promoted_at, yanked_at FROM firmware_releases WHERE version = ?",
+        "SELECT active, promoted_at, yanked_at FROM howler_firmware_releases WHERE version = ?",
       )
       .bind("3.0.0")
       .first<{
@@ -1717,7 +1698,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     expect(r.status).toBe(204);
 
     const row = await env.DB
-      .prepare("SELECT rollout_rules FROM firmware_releases WHERE version = ?")
+      .prepare("SELECT rollout_rules FROM howler_firmware_releases WHERE version = ?")
       .bind("4.0.0")
       .first<{ rollout_rules: string | null }>();
     expect(row?.rollout_rules).toBe('{"canaryPercent":1}');
@@ -1733,7 +1714,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     });
     expect(r2.status).toBe(204);
     const row2 = await env.DB
-      .prepare("SELECT rollout_rules FROM firmware_releases WHERE version = ?")
+      .prepare("SELECT rollout_rules FROM howler_firmware_releases WHERE version = ?")
       .bind("4.0.0")
       .first<{ rollout_rules: string | null }>();
     expect(row2?.rollout_rules).toBeNull();
@@ -1841,7 +1822,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     // Seed two firmware releases — one promoted (active), one yanked.
     await env.DB
       .prepare(
-        `INSERT INTO firmware_releases
+        `INSERT INTO howler_firmware_releases
            (version, sha256, r2_key, size_bytes, rollout_rules, active,
             created_at, promoted_at, yanked_at)
          VALUES
@@ -1874,7 +1855,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
       const serial = `serial-${++serialSeq}`;
       await env.DB
         .prepare(
-          `INSERT INTO devices
+          `INSERT INTO howler_devices
              (id, home_id, serial, fw_version, hw_model, last_seen_at,
               created_at, updated_at, is_deleted)
            VALUES (?, ?, ?, ?, 'crowpanel', ?, ?, ?, 0)`,
@@ -1958,7 +1939,7 @@ describe("OTA — admin write path (Phase 6 slice F1)", () => {
     // can watch the rollout in real time.
     await env.DB
       .prepare(
-        `INSERT INTO firmware_releases
+        `INSERT INTO howler_firmware_releases
            (version, sha256, r2_key, size_bytes, rollout_rules, active,
             created_at, promoted_at, yanked_at)
          VALUES (?, ?, ?, ?, NULL, 1, ?, ?, NULL)`,
@@ -2008,14 +1989,14 @@ describe("auth /me — admin flag for webapp UI gating", () => {
     const userId = "d".repeat(32);
     await env.DB
       .prepare(
-        `INSERT OR IGNORE INTO homes (id, display_name, tz, created_at, updated_at, is_deleted)
+        `INSERT OR IGNORE INTO howler_homes (id, display_name, tz, created_at, updated_at, is_deleted)
          VALUES (?, 'admin', 'UTC', ?, ?, 0)`,
       )
       .bind(ADMIN_HOME_ID_2, nowSec, nowSec)
       .run();
     await env.DB
       .prepare(
-        `INSERT INTO users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
+        `INSERT INTO howler_users (id, home_id, display_name, created_at, updated_at, is_deleted, is_admin)
          VALUES (?, ?, 'admin', ?, ?, 0, 1)`,
       )
       .bind(userId, ADMIN_HOME_ID_2, nowSec, nowSec)
@@ -2126,7 +2107,7 @@ describe("avatars (R2-backed photo uploads)", () => {
     // DB row landed with the right home + content-type.
     const row = await env.DB
       .prepare(
-        "SELECT home_id, r2_key, content_type, size_bytes, is_deleted FROM avatars WHERE id = ?",
+        "SELECT home_id, r2_key, content_type, size_bytes, is_deleted FROM howler_avatars WHERE id = ?",
       )
       .bind(body.id)
       .first<{
@@ -2230,7 +2211,7 @@ describe("avatars (R2-backed photo uploads)", () => {
     await after.text();
 
     const row = await env.DB
-      .prepare("SELECT is_deleted FROM avatars WHERE id = ?")
+      .prepare("SELECT is_deleted FROM howler_avatars WHERE id = ?")
       .bind(id)
       .first<{ is_deleted: number }>();
     expect(row?.is_deleted).toBe(1);
@@ -2284,12 +2265,12 @@ describe("avatars (R2-backed photo uploads)", () => {
 
     // Both rows now reference the same avatar id.
     const home = await env.DB
-      .prepare("SELECT avatar_id FROM homes WHERE id = ?")
+      .prepare("SELECT avatar_id FROM howler_homes WHERE id = ?")
       .bind(homeId)
       .first<{ avatar_id: string }>();
     expect(home?.avatar_id).toBe(avatarId);
     const user = await env.DB
-      .prepare("SELECT avatar_id FROM users WHERE id = ?")
+      .prepare("SELECT avatar_id FROM howler_users WHERE id = ?")
       .bind(userId)
       .first<{ avatar_id: string }>();
     expect(user?.avatar_id).toBe(avatarId);
@@ -2400,7 +2381,7 @@ describe("icons (24×24 1-bit bitmaps)", () => {
   ) => {
     await env.DB
       .prepare(
-        `INSERT INTO icons (name, format_version, width, height, bitmap, content_hash, updated_at)
+        `INSERT INTO howler_icons (name, format_version, width, height, bitmap, content_hash, updated_at)
          VALUES (?, 1, 24, 24, ?, ?, 1700000000)`,
       )
       .bind(name, bytes, contentHash)
@@ -2564,7 +2545,7 @@ describe("labels — avatar_id unification (migration 0015)", () => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB
       .prepare(
-        `INSERT INTO labels (id, home_id, display_name, color, icon, avatar_id,
+        `INSERT INTO howler_labels (id, home_id, display_name, color, icon, avatar_id,
                              system, sort_order, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'Pets', '#7A7060', 'paw', NULL, 0, 100, ?, ?, 0)`,
       )
@@ -2746,7 +2727,7 @@ describe("GET /api/homes/me — device-readable home identity", () => {
     const deviceId = "dd".repeat(16);
     await env.DB
       .prepare(
-        `INSERT INTO devices (id, home_id, serial, fw_version, hw_model,
+        `INSERT INTO howler_devices (id, home_id, serial, fw_version, hw_model,
                               last_seen_at, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'serial-test', '0.4.0', 'crowpanel', ?, ?, ?, 0)`,
       )
@@ -2772,7 +2753,7 @@ describe("GET /api/homes/me — device-readable home identity", () => {
     // surfaces it.
     const avatarId = "ee".repeat(16);
     await env.DB
-      .prepare("UPDATE homes SET avatar_id = ? WHERE id = ?")
+      .prepare("UPDATE howler_homes SET avatar_id = ? WHERE id = ?")
       .bind(avatarId, homeId)
       .run();
 
@@ -2818,7 +2799,7 @@ describe("device rename + GET /api/devices/me", () => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB
       .prepare(
-        `INSERT INTO devices (id, home_id, serial, fw_version, hw_model, name,
+        `INSERT INTO howler_devices (id, home_id, serial, fw_version, hw_model, name,
            tz, last_seen_at, created_at, updated_at, is_deleted)
          VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, 0)`,
       )
@@ -2928,7 +2909,7 @@ describe("task assignment — users XOR devices", () => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB
       .prepare(
-        `INSERT INTO devices (id, home_id, serial, fw_version, hw_model, name,
+        `INSERT INTO howler_devices (id, home_id, serial, fw_version, hw_model, name,
            tz, last_seen_at, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'S', '0.3.1', 'DIAL', NULL, NULL, NULL, ?, ?, 0)`,
       )
@@ -3069,7 +3050,7 @@ describe("task visibility — creator + assignee + admin", () => {
     const nowSec = Math.floor(Date.now() / 1000);
     await env.DB
       .prepare(
-        `INSERT INTO devices (id, home_id, serial, fw_version, hw_model, name,
+        `INSERT INTO howler_devices (id, home_id, serial, fw_version, hw_model, name,
            tz, last_seen_at, created_at, updated_at, is_deleted)
          VALUES (?, ?, 'S', '0.3.1', 'DIAL', NULL, NULL, NULL, ?, ?, 0)`,
       )
@@ -3090,7 +3071,7 @@ describe("task visibility — creator + assignee + admin", () => {
     return issueDeviceToken(homeId, deviceId, secret());
   };
   const setAdmin = async (userId: string) => {
-    await env.DB.prepare("UPDATE users SET is_admin = 1 WHERE id = ?").bind(userId).run();
+    await env.DB.prepare("UPDATE howler_users SET is_admin = 1 WHERE id = ?").bind(userId).run();
   };
 
   const createTask = async (token: string, body: Record<string, unknown>): Promise<string> => {

@@ -48,7 +48,7 @@ export const recordAuthLog = async (
   try {
     await db
       .prepare(
-        `INSERT INTO auth_logs
+        `INSERT INTO howler_auth_logs
          (home_id, user_id, ts, kind, identifier, result, error_message, duration_ms)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
@@ -60,8 +60,8 @@ export const recordAuthLog = async (
     if (homeId) {
       await db
         .prepare(
-          `DELETE FROM auth_logs WHERE home_id = ? AND id NOT IN (
-             SELECT id FROM auth_logs WHERE home_id = ?
+          `DELETE FROM howler_auth_logs WHERE home_id = ? AND id NOT IN (
+             SELECT id FROM howler_auth_logs WHERE home_id = ?
              ORDER BY ts DESC LIMIT ?
            )`,
         )
@@ -70,8 +70,8 @@ export const recordAuthLog = async (
     } else {
       await db
         .prepare(
-          `DELETE FROM auth_logs WHERE home_id IS NULL AND id NOT IN (
-             SELECT id FROM auth_logs WHERE home_id IS NULL
+          `DELETE FROM howler_auth_logs WHERE home_id IS NULL AND id NOT IN (
+             SELECT id FROM howler_auth_logs WHERE home_id IS NULL
              ORDER BY ts DESC LIMIT ?
            )`,
         )
