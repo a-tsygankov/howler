@@ -115,12 +115,24 @@ function parseArgs(argv) {
 }
 
 function wrangler(args, mode) {
-    return execFileSync("npx", ["wrangler", ...args, mode], {
-        encoding: "utf8",
-        env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-        stdio: ["ignore", "pipe", "inherit"],
-        maxBuffer: 64 * 1024 * 1024
-    });
+    try {
+        return execFileSync("npx", ["wrangler", ...args, mode], {
+            encoding: "utf8",
+            env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+            stdio: ["ignore", "pipe", "pipe"],
+            maxBuffer: 64 * 1024 * 1024
+        });
+    } catch (err) {
+        // Keep wrangler's own explanation: it is what a person needs to fix
+        // the run, and it ends up in the CI annotation below.
+        const said = `${err.stderr ?? ""}\n${err.stdout ?? ""}`
+            .replace(/\x1b\[[0-9;]*m/g, "")
+            .split("\n")
+            .filter(l => /error|✘|fail|constraint|too|limit|code/i.test(l))
+            .slice(0, 6)
+            .join(" | ");
+        throw new Error(`wrangler ${args.slice(0, 2).join(" ")} failed: ${said || err.message}`);
+    }
 }
 
 function query(db, sql, mode) {
@@ -188,6 +200,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
         main();
     } catch (err) {
         console.error(`[legacy-db-import] FAILED: ${err.message}`);
+        // An annotation is readable from the checks API without the log.
+        if (process.env.GITHUB_ACTIONS) {
+            console.log(`::error title=legacy-db-import::${err.message.replace(/\r?\n/g, " ").slice(0, 900)}`);
+        }
         process.exit(1);
     }
 }
